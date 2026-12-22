@@ -1,0 +1,43 @@
+package com.callora.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Light Theme Colors
+val primaryLight = Color(0xFF00506E)
+val onPrimaryLight = Color(0xFFFFFFFF)
+val primaryContainerLight = Color(0xFFCFEAFD)
+val onPrimaryContainerLight = Color(0xFF001E2C)
+val secondaryLight = Color(0xFF486271)
+val onSecondaryLight = Color(0xFFFFFFFF)
+val secondaryContainerLight = Color(0xFFE1EEF7)
+val onSecondaryContainerLight = Color(0xFF1F3644)
+val tertiaryLight = Color(0xFF613A73)
+val onTertiaryLight = Color(0xFFFFFFFF)
+val backgroundLight = Color(0xFFF7F9FD)
+val onBackgroundLight = Color(0xFF191C1F)
+val surfaceLight = Color(0xFFF7F9FD)
+val onSurfaceLight = Color(0xFF191C1F)
+val surfaceVariantLight = Color(0xFFDBE4EB)
+val onSurfaceVariantLight = Color(0xFF40484E)
+val outlineLight = Color(0xFF70787E)
+val outlineVariantLight = Color(0xFFBFC8CF)
+
+// Dark Theme Colors
+val primaryDark = Color(0xFF87CFF9)
+val onPrimaryDark = Color(0xFF00344A)
+val primaryContainerDark = Color(0xFF004D6B)
+val onPrimaryContainerDark = Color(0xFFCFEAFD)
+val secondaryDark = Color(0xFFB0CADC)
+val onSecondaryDark = Color(0xFF193342)
+val secondaryContainerDark = Color(0xFF294351)
+val onSecondaryContainerDark = Color(0xFFBDD8EA)
+val tertiaryDark = Color(0xFFE6B5F8)
+val onTertiaryDark = Color(0xFF462058)
+val backgroundDark = Color(0xFF101416)
+val onBackgroundDark = Color(0xFFE0E3E6)
+val surfaceDark = Color(0xFF101416)
+val onSurfaceDark = Color(0xFFE0E3E6)
+val surfaceVariantDark = Color(0xFF40484E)
+val onSurfaceVariantDark = Color(0xFFBFC8CF)
+val outlineDark = Color(0xFF899298)
+val outlineVariantDark = Color(0xFF40484E)

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Callora</string>
+    <string name="home_welcome_title">Welcome to Callora</string>
+    <string name="home_welcome_subtitle">Voice-call reminders that speak to you</string>
+    <string name="home_welcome_message">At your scheduled time, Callora will simulate an incoming phone call, play a ringtone, and speak your reminder aloud when you answer.</string>
+    <string name="home_simulation_note">Simulated call only — Callora does not place real cellular phone calls.</string>
+    <string name="home_stage_badge">Day 01 · Project Setup Complete</string>
+    <string name="home_icon_content_description">Callora voice call reminder icon</string>
+</resources>

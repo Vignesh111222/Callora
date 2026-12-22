@@ -1,0 +1,57 @@
+# Gradle files
+.gradle/
+build/
+app/build/
+**/build/
+
+# Local configuration (contains machine-specific Android SDK path)
+local.properties
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+*.iws
+*.ipr
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+
+# Keystores and signing secrets (NEVER commit these)
+*.jks
+*.keystore
+*.p12
+*.pepk
+keystore.properties
+signing.properties
+
+# Google / Firebase config secrets (if added in the future)
+google-services.json
+
+# Log files and crash reports
+*.log
+hs_err_pid*
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+
+# Editor / temporary files
+*.swp
+*.swo
+*~
