@@ -1,158 +1,217 @@
 package com.callora.app.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.callora.app.R
+import com.callora.app.ui.components.CalloraBrandHeader
+import com.callora.app.ui.components.EmptyRemindersCard
+import com.callora.app.ui.components.NextReminderCard
+import com.callora.app.ui.components.NextReminderEmptyCard
+import com.callora.app.ui.components.UpcomingReminderRow
 import com.callora.app.ui.theme.CalloraTheme
 
 /**
- * Day 01 Home screen introducing Callora.
- * Displays the application name, a welcoming message, and a brief note
- * explaining the simulated voice-call reminder concept.
+ * Callora Day 02 Dashboard screen.
+ * Displays brand identity, friendly greeting, today's date, next scheduled reminder
+ * slot, upcoming reminders section (or an empty state), and the Create Reminder button.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
-    Scaffold(
+fun HomeScreen(
+    modifier: Modifier = Modifier,
+    upcomingReminders: List<ReminderUiModel> = emptyList(),
+    onCreateReminderClick: () -> Unit = {},
+) {
+    val greetingRes = remember { greetingForTime() }
+    val todayDate = remember { formatDisplayDate() }
+    val nextReminder = upcomingReminders.firstOrNull()
+
+    Box(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        Column(
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .widthIn(max = 600.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Surface(
-                modifier = Modifier.size(96.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                tonalElevation = 4.dp,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            item(key = "header") {
+                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    CalloraBrandHeader(dateText = todayDate)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(greetingRes),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_welcome_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            item(key = "next_reminder") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.section_next_reminder),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+
+                    AnimatedContent(
+                        targetState = nextReminder,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "next_reminder_transition",
+                    ) { reminder ->
+                        if (reminder != null) {
+                            NextReminderCard(reminder = reminder)
+                        } else {
+                            NextReminderEmptyCard()
+                        }
+                    }
+                }
+            }
+
+            item(key = "create_cta") {
+                Button(
+                    onClick = onCreateReminderClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_callora_badge),
-                        contentDescription = stringResource(R.string.home_icon_content_description),
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_create_reminder),
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = stringResource(R.string.home_welcome_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.home_welcome_subtitle),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            item(key = "upcoming_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = stringResource(R.string.home_welcome_message),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        textAlign = TextAlign.Center,
+                        text = stringResource(R.string.section_upcoming_reminders),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
 
-                    Text(
-                        text = stringResource(R.string.home_simulation_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    if (upcomingReminders.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.upcoming_count_format,
+                                    upcomingReminders.size,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (upcomingReminders.isEmpty()) {
+                item(key = "empty_state") {
+                    EmptyRemindersCard()
+                }
+            } else {
+                items(
+                    items = upcomingReminders,
+                    key = { it.id },
+                ) { reminder ->
+                    UpcomingReminderRow(reminder = reminder)
+                }
+            }
 
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
+            item(key = "simulation_note") {
                 Text(
-                    text = stringResource(R.string.home_stage_badge),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    text = stringResource(R.string.home_simulation_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 12.dp),
                 )
             }
         }
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "Light")
+private val previewSampleReminders = listOf(
+    ReminderUiModel(
+        id = "1",
+        title = "Evening medication",
+        spokenMessage = "Hi, it is time to take your evening vitamins with a glass of water.",
+        scheduledTime = "8:30 PM",
+        scheduledDateLabel = "Today",
+    ),
+    ReminderUiModel(
+        id = "2",
+        title = "Prepare tomorrow's bag",
+        spokenMessage = "Remember to pack your charger and notebook before heading to bed.",
+        scheduledTime = "10:00 PM",
+        scheduledDateLabel = "Today",
+    ),
+)
+
+@Preview(showBackground = true, showSystemUi = true, name = "Empty - Light")
 @Composable
 private fun HomeScreenLightPreview() {
     CalloraTheme(darkTheme = false) {
@@ -160,10 +219,18 @@ private fun HomeScreenLightPreview() {
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "Dark")
+@Preview(showBackground = true, showSystemUi = true, name = "Empty - Dark")
 @Composable
 private fun HomeScreenDarkPreview() {
     CalloraTheme(darkTheme = true) {
         HomeScreen()
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "With Reminders - Light")
+@Composable
+private fun HomeScreenPopulatedPreview() {
+    CalloraTheme(darkTheme = false) {
+        HomeScreen(upcomingReminders = previewSampleReminders)
     }
 }

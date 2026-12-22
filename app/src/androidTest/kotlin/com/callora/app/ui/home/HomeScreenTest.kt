@@ -29,4 +29,12 @@ class HomeScreenTest {
         composeTestRule.onNodeWithText("Callora").assertIsDisplayed()
         composeTestRule.onNodeWithText("Welcome to Callora").assertIsDisplayed()
     }
+
+    @Test
+    fun homeScreen_displaysDashboardSectionsAndEmptyState() {
+        composeTestRule.onNodeWithText("Next scheduled call").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Upcoming reminders").assertIsDisplayed()
+        composeTestRule.onNodeWithText("You're all caught up").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Create Reminder").assertIsDisplayed()
+    }
 }

@@ -6,4 +6,59 @@
     <string name="home_simulation_note">Simulated call only — Callora does not place real cellular phone calls.</string>
     <string name="home_stage_badge">Day 01 · Project Setup Complete</string>
     <string name="home_icon_content_description">Callora voice call reminder icon</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Dashboard greetings -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="dashboard_tagline">Your voice-call reminder assistant</string>
+
+    <!-- Next reminder section -->
+    <string name="section_next_reminder">Next scheduled call</string>
+    <string name="next_reminder_badge">NEXT CALL</string>
+    <string name="next_reminder_empty_title">No call scheduled yet</string>
+    <string name="next_reminder_empty_subtitle">Your next simulated reminder call will appear right here once you add one.</string>
+    <string name="next_reminder_simulated_label">Simulated voice call</string>
+
+    <!-- Upcoming reminders section -->
+    <string name="section_upcoming_reminders">Upcoming reminders</string>
+    <string name="upcoming_count_format">%1$d scheduled</string>
+    <string name="empty_reminders_title">You\'re all caught up</string>
+    <string name="empty_reminders_body">Create a reminder and Callora will ring at the scheduled time, then speak your note aloud when you answer.</string>
+
+    <!-- Create reminder action -->
+    <string name="action_create_reminder">Create Reminder</string>
+    <string name="create_reminder_coming_soon">Reminder creation will be added in the next milestone (Day 03).</string>
+
+    <!-- History placeholder screen -->
+    <string name="history_title">Call History</string>
+    <string name="history_badge">Coming soon</string>
+    <string name="history_description">A log of your answered, snoozed, and missed simulated reminder calls will appear here in a future milestone.</string>
+    <string name="history_item_one_title">Answered &amp; snoozed calls</string>
+    <string name="history_item_one_body">Review when each reminder rang and how you responded.</string>
+    <string name="history_item_two_title">Spoken reminder summaries</string>
+    <string name="history_item_two_body">Quickly check which reminder messages were read aloud.</string>
+
+    <!-- Settings placeholder screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_badge">Coming soon</string>
+    <string name="settings_description">Customization options for your simulated reminder calls will be available in a future milestone.</string>
+    <string name="settings_item_one_title">Ringtone &amp; vibration</string>
+    <string name="settings_item_one_body">Choose how incoming simulated calls alert you.</string>
+    <string name="settings_item_two_title">Voice &amp; speech rate</string>
+    <string name="settings_item_two_body">Personalize the Android TextToSpeech voice and pace.</string>
+    <string name="settings_item_three_title">Snooze duration</string>
+    <string name="settings_item_three_body">Set your preferred snooze interval when delaying a call.</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_calendar">Today\'s date</string>
+    <string name="cd_schedule">Scheduled time</string>
+    <string name="cd_empty_reminders">No upcoming reminders</string>
+    <string name="cd_history_placeholder">Call history coming soon</string>
+    <string name="cd_settings_placeholder">Settings coming soon</string>
 </resources>
