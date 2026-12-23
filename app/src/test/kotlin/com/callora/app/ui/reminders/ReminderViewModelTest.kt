@@ -194,6 +194,7 @@ class ReminderViewModelTest {
         assertNotNull(deleteError)
 
         viewModel.clearError()
+        advanceUntilIdle()
         assertNull(viewModel.dashboardState.value.errorMessage)
         collectorJob.cancel()
     }

@@ -35,7 +35,12 @@ class ReminderViewModel(
     private val operationError = MutableStateFlow<String?>(null)
 
     val dashboardState: StateFlow<ReminderDashboardUiState> = combine(
-        repository.observeAllReminders(),
+        repository.observeAllReminders()
+            .catch { throwable ->
+                if (throwable is CancellationException) throw throwable
+                operationError.value = throwable.localizedMessage ?: "Failed to load reminders."
+                emit(emptyList())
+            },
         operationError,
     ) { entities, error ->
         ReminderDashboardUiState(
@@ -44,16 +49,6 @@ class ReminderViewModel(
             errorMessage = error,
         )
     }
-        .catch { throwable ->
-            if (throwable is CancellationException) throw throwable
-            emit(
-                ReminderDashboardUiState(
-                    isLoading = false,
-                    reminders = emptyList(),
-                    errorMessage = throwable.localizedMessage ?: "Failed to load reminders.",
-                ),
-            )
-        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
