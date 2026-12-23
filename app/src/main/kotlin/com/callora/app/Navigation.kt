@@ -1,5 +1,6 @@
 package com.callora.app
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -13,55 +14,79 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.callora.app.ui.create.CreateReminderScreen
+import com.callora.app.ui.create.ReminderDraft
+import com.callora.app.ui.create.formatSelectedDate
+import com.callora.app.ui.create.formatSelectedTime
 import com.callora.app.ui.history.HistoryScreen
 import com.callora.app.ui.home.HomeScreen
+import com.callora.app.ui.home.ReminderUiModel
 import com.callora.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 /**
  * Root navigation host managing the bottom navigation bar and top-level screens.
  * Uses AndroidX Navigation 3 with clean tab back-stack behavior:
- * pressing Back from History or Settings returns to Home before exiting.
+ * pressing Back from History, Settings, or CreateReminder returns to Home before exiting.
  */
 @Composable
 fun MainNavigation() {
+    val context = LocalContext.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val backStack = rememberNavBackStack(Home)
     val currentRoute: NavKey = backStack.lastOrNull() ?: Home
+    val showBottomBar = currentRoute != CreateReminder
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val comingSoonMessage = stringResource(R.string.create_reminder_coming_soon)
+    val sessionDrafts = remember { mutableStateListOf<ReminderDraft>() }
+
+    val sessionReminders = sessionDrafts
+        .sortedBy { it.scheduledDateTime }
+        .mapIndexed { index, draft ->
+            ReminderUiModel(
+                id = "${index}_${draft.title}_${draft.scheduledDateTime}",
+                title = draft.title,
+                spokenMessage = draft.description,
+                scheduledTime = formatSelectedTime(draft.scheduledTime, is24Hour = is24Hour),
+                scheduledDateLabel = formatSelectedDate(draft.scheduledDate),
+            )
+        }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            CalloraBottomBar(
-                currentRoute = currentRoute,
-                onTabSelected = { tab ->
-                    if (currentRoute == tab.route) return@CalloraBottomBar
-                    when (tab.route) {
-                        Home -> {
-                            backStack.clear()
-                            backStack.add(Home)
+            if (showBottomBar) {
+                CalloraBottomBar(
+                    currentRoute = currentRoute,
+                    onTabSelected = { tab ->
+                        if (currentRoute == tab.route) return@CalloraBottomBar
+                        when (tab.route) {
+                            Home -> {
+                                backStack.clear()
+                                backStack.add(Home)
+                            }
+                            else -> {
+                                backStack.clear()
+                                backStack.add(Home)
+                                backStack.add(tab.route)
+                            }
                         }
-                        else -> {
-                            backStack.clear()
-                            backStack.add(Home)
-                            backStack.add(tab.route)
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         NavDisplay(
@@ -75,12 +100,40 @@ fun MainNavigation() {
             entryProvider = entryProvider {
                 entry<Home> {
                     HomeScreen(
+                        upcomingReminders = sessionReminders,
                         onCreateReminderClick = {
+                            if (currentRoute != CreateReminder) {
+                                backStack.add(CreateReminder)
+                            }
+                        },
+                    )
+                }
+                entry<CreateReminder> {
+                    CreateReminderScreen(
+                        onBackClick = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onCancelClick = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onSaveReminder = { draft ->
+                            sessionDrafts.add(draft)
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                            val feedbackMessage = context.getString(
+                                R.string.create_reminder_session_feedback,
+                                draft.title,
+                            )
                             scope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
                                 snackbarHostState.showSnackbar(
-                                    message = comingSoonMessage,
-                                    duration = SnackbarDuration.Short,
+                                    message = feedbackMessage,
+                                    duration = SnackbarDuration.Long,
                                 )
                             }
                         },

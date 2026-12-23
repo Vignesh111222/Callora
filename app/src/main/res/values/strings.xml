@@ -33,7 +33,49 @@
 
     <!-- Create reminder action -->
     <string name="action_create_reminder">Create Reminder</string>
-    <string name="create_reminder_coming_soon">Reminder creation will be added in the next milestone (Day 03).</string>
+
+    <!-- Create reminder screen -->
+    <string name="create_reminder_title">Create Reminder</string>
+    <string name="create_reminder_subtitle">Set up when Callora should ring and what it should say aloud.</string>
+    <string name="field_title_label">Reminder Title</string>
+    <string name="field_title_placeholder">Drink Water</string>
+    <string name="field_title_helper">Required · Displayed on the simulated incoming call</string>
+    <string name="field_description_label">Reminder Description</string>
+    <string name="field_description_placeholder">Take a short break and drink a glass of water.</string>
+    <string name="field_description_helper">Required · Used later for spoken reminder announcements</string>
+    <string name="section_schedule">Date &amp; Time</string>
+    <string name="field_date_label">Date</string>
+    <string name="field_time_label">Time</string>
+    <string name="dialog_select_date">Select date</string>
+    <string name="dialog_select_time">Select time</string>
+    <string name="section_ringtone">Ringtone</string>
+    <string name="field_ringtone_label">Ringtone</string>
+    <string name="dialog_select_ringtone">Choose ringtone</string>
+    <string name="ringtone_milestone_note">Selection structure ready · Audio playback and custom device ringtones arrive in a future milestone.</string>
+    <string name="ringtone_callora_default">Callora Default</string>
+    <string name="ringtone_callora_default_desc">Default Callora simulated call ringtone</string>
+    <string name="ringtone_gentle_chime">Gentle Chime</string>
+    <string name="ringtone_gentle_chime_desc">Soft melodic chime preset</string>
+    <string name="ringtone_classic_ring">Classic Ring</string>
+    <string name="ringtone_classic_ring_desc">Traditional telephone ring preset</string>
+    <string name="ringtone_morning_bell">Morning Bell</string>
+    <string name="ringtone_morning_bell_desc">Crisp acoustic bell preset</string>
+    <string name="action_save_reminder">Save Reminder</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="create_reminder_session_feedback">\"%1$s\" validated for this session. Permanent saving arrives on Day 04.</string>
+
+    <!-- Validation errors -->
+    <string name="error_title_empty">Please enter a reminder title.</string>
+    <string name="error_description_empty">Please enter a reminder description.</string>
+    <string name="error_date_in_past">Selected date cannot be in the past.</string>
+    <string name="error_time_in_past">Selected date and time cannot be in the past.</string>
+
+    <!-- Create reminder accessibility -->
+    <string name="cd_back">Back to dashboard</string>
+    <string name="cd_select_date">Select reminder date</string>
+    <string name="cd_select_time">Select reminder time</string>
+    <string name="cd_select_ringtone">Select ringtone</string>
 
     <!-- History placeholder screen -->
     <string name="history_title">Call History</string>

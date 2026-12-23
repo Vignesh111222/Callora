@@ -18,6 +18,9 @@ data object History : NavKey
 @Serializable
 data object Settings : NavKey
 
+@Serializable
+data object CreateReminder : NavKey
+
 /**
  * Metadata describing the top-level bottom navigation tabs.
  */
