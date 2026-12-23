@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -41,6 +43,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +67,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Callora Day 03 Reminder Creation Screen.
+ * Callora Reminder Creation & Editing Screen.
  * Collects title, spoken reminder description, date, time, and ringtone preset with validation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,15 +77,26 @@ fun CreateReminderScreen(
     onCancelClick: () -> Unit,
     onSaveReminder: (ReminderDraft) -> Unit,
     modifier: Modifier = Modifier,
+    isEditing: Boolean = false,
+    initialFormState: CreateReminderFormState? = null,
+    isLoadingInitial: Boolean = false,
+    isSaving: Boolean = false,
+    saveErrorMessage: String? = null,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
-    var formState by remember { mutableStateOf(CreateReminderFormState()) }
+    var formState by remember { mutableStateOf(initialFormState ?: CreateReminderFormState()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showRingtoneDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialFormState) {
+        if (initialFormState != null) {
+            formState = initialFormState
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -91,7 +105,9 @@ fun CreateReminderScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.create_reminder_title),
+                        text = stringResource(
+                            if (isEditing) R.string.edit_reminder_title else R.string.create_reminder_title,
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 },
@@ -130,10 +146,46 @@ fun CreateReminderScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.create_reminder_subtitle),
+                    text = stringResource(
+                        if (isEditing) R.string.edit_reminder_subtitle else R.string.create_reminder_subtitle,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                if (isLoadingInitial) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.loading_reminders),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (saveErrorMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Text(
+                            text = saveErrorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                }
 
                 // Reminder Title
                 OutlinedTextField(
@@ -271,6 +323,7 @@ fun CreateReminderScreen(
                             focusManager.clearFocus()
                             onCancelClick()
                         },
+                        enabled = !isSaving,
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
@@ -289,6 +342,7 @@ fun CreateReminderScreen(
                             formState = result.updatedState
                             result.draft?.let(onSaveReminder)
                         },
+                        enabled = !isSaving && !isLoadingInitial,
                         modifier = Modifier
                             .weight(1.4f)
                             .height(52.dp),
@@ -298,14 +352,28 @@ fun CreateReminderScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.action_save_reminder),
+                            text = stringResource(
+                                when {
+                                    isSaving -> R.string.action_saving
+                                    isEditing -> R.string.action_save_changes
+                                    else -> R.string.action_save_reminder
+                                },
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }

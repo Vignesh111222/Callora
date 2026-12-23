@@ -19,7 +19,7 @@ data object History : NavKey
 data object Settings : NavKey
 
 @Serializable
-data object CreateReminder : NavKey
+data class CreateReminder(val reminderId: Long? = null) : NavKey
 
 /**
  * Metadata describing the top-level bottom navigation tabs.

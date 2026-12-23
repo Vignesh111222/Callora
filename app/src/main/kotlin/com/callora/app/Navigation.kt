@@ -14,54 +14,64 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.callora.app.data.local.CalloraDatabase
+import com.callora.app.data.repository.RoomReminderRepository
+import com.callora.app.ui.components.DeleteReminderConfirmationDialog
+import com.callora.app.ui.create.CreateReminderFormState
 import com.callora.app.ui.create.CreateReminderScreen
-import com.callora.app.ui.create.ReminderDraft
-import com.callora.app.ui.create.formatSelectedDate
-import com.callora.app.ui.create.formatSelectedTime
+import com.callora.app.ui.create.toFormState
 import com.callora.app.ui.history.HistoryScreen
 import com.callora.app.ui.home.HomeScreen
 import com.callora.app.ui.home.ReminderUiModel
+import com.callora.app.ui.home.toUiModel
+import com.callora.app.ui.reminders.ReminderViewModel
 import com.callora.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 /**
- * Root navigation host managing the bottom navigation bar and top-level screens.
- * Uses AndroidX Navigation 3 with clean tab back-stack behavior:
- * pressing Back from History, Settings, or CreateReminder returns to Home before exiting.
+ * Root navigation host managing the bottom navigation bar, Room-backed [ReminderViewModel],
+ * and top-level screens.
  */
 @Composable
 fun MainNavigation() {
     val context = LocalContext.current
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+    val repository = remember(context) {
+        val db = CalloraDatabase.getInstance(context)
+        RoomReminderRepository(db.reminderDao())
+    }
+    val reminderViewModel: ReminderViewModel = viewModel(
+        factory = ReminderViewModel.factory(repository),
+    )
+    val dashboardState by reminderViewModel.dashboardState.collectAsStateWithLifecycle()
+
     val backStack = rememberNavBackStack(Home)
     val currentRoute: NavKey = backStack.lastOrNull() ?: Home
-    val showBottomBar = currentRoute != CreateReminder
+    val showBottomBar = currentRoute !is CreateReminder
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val sessionDrafts = remember { mutableStateListOf<ReminderDraft>() }
 
-    val sessionReminders = sessionDrafts
-        .sortedBy { it.scheduledDateTime }
-        .mapIndexed { index, draft ->
-            ReminderUiModel(
-                id = "${index}_${draft.title}_${draft.scheduledDateTime}",
-                title = draft.title,
-                spokenMessage = draft.description,
-                scheduledTime = formatSelectedTime(draft.scheduledTime, is24Hour = is24Hour),
-                scheduledDateLabel = formatSelectedDate(draft.scheduledDate),
-            )
-        }
+    var pendingDeleteReminder by remember { mutableStateOf<ReminderUiModel?>(null) }
+
+    val uiReminders = remember(dashboardState.reminders, is24Hour) {
+        dashboardState.reminders.map { it.toUiModel(is24Hour = is24Hour) }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -100,16 +110,56 @@ fun MainNavigation() {
             entryProvider = entryProvider {
                 entry<Home> {
                     HomeScreen(
-                        upcomingReminders = sessionReminders,
+                        upcomingReminders = uiReminders,
+                        isLoading = dashboardState.isLoading,
+                        errorMessage = dashboardState.errorMessage,
+                        onDismissError = reminderViewModel::clearError,
                         onCreateReminderClick = {
-                            if (currentRoute != CreateReminder) {
-                                backStack.add(CreateReminder)
+                            if (currentRoute !is CreateReminder) {
+                                backStack.add(CreateReminder())
                             }
+                        },
+                        onEditReminderClick = { reminderId ->
+                            if (currentRoute !is CreateReminder) {
+                                backStack.add(CreateReminder(reminderId = reminderId))
+                            }
+                        },
+                        onDeleteReminderClick = { reminder ->
+                            pendingDeleteReminder = reminder
                         },
                     )
                 }
-                entry<CreateReminder> {
+                entry<CreateReminder> { key ->
+                    val editingId = key.reminderId
+                    val isEditing = editingId != null
+                    var initialFormState by remember(editingId) {
+                        mutableStateOf<CreateReminderFormState?>(null)
+                    }
+                    var isLoadingInitial by remember(editingId) {
+                        mutableStateOf(isEditing)
+                    }
+                    var isSaving by remember(editingId) { mutableStateOf(false) }
+                    var saveErrorMessage by remember(editingId) { mutableStateOf<String?>(null) }
+
+                    LaunchedEffect(editingId) {
+                        if (editingId != null) {
+                            isLoadingInitial = true
+                            val loadResult = reminderViewModel.getReminderById(editingId)
+                            loadResult.onSuccess { entity ->
+                                initialFormState = entity.toFormState()
+                            }.onFailure {
+                                saveErrorMessage = context.getString(R.string.error_load_reminder_failed)
+                            }
+                            isLoadingInitial = false
+                        }
+                    }
+
                     CreateReminderScreen(
+                        isEditing = isEditing,
+                        initialFormState = initialFormState,
+                        isLoadingInitial = isLoadingInitial,
+                        isSaving = isSaving,
+                        saveErrorMessage = saveErrorMessage,
                         onBackClick = {
                             if (backStack.size > 1) {
                                 backStack.removeLastOrNull()
@@ -121,20 +171,35 @@ fun MainNavigation() {
                             }
                         },
                         onSaveReminder = { draft ->
-                            sessionDrafts.add(draft)
-                            if (backStack.size > 1) {
-                                backStack.removeLastOrNull()
-                            }
-                            val feedbackMessage = context.getString(
-                                R.string.create_reminder_session_feedback,
-                                draft.title,
-                            )
                             scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(
-                                    message = feedbackMessage,
-                                    duration = SnackbarDuration.Long,
+                                isSaving = true
+                                saveErrorMessage = null
+                                val result = reminderViewModel.saveReminder(
+                                    draft = draft,
+                                    editingReminderId = editingId,
                                 )
+                                isSaving = false
+                                result.onSuccess {
+                                    if (backStack.size > 1) {
+                                        backStack.removeLastOrNull()
+                                    }
+                                    val feedbackMessage = context.getString(
+                                        if (isEditing) {
+                                            R.string.reminder_updated_feedback
+                                        } else {
+                                            R.string.reminder_saved_feedback
+                                        },
+                                        draft.title,
+                                    )
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = feedbackMessage,
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                }.onFailure { error ->
+                                    saveErrorMessage = error.localizedMessage
+                                        ?: context.getString(R.string.error_save_reminder_failed)
+                                }
                             }
                         },
                     )
@@ -145,6 +210,43 @@ fun MainNavigation() {
                 entry<Settings> {
                     SettingsScreen()
                 }
+            },
+        )
+    }
+
+    val reminderToDelete = pendingDeleteReminder
+    if (reminderToDelete != null) {
+        DeleteReminderConfirmationDialog(
+            reminderTitle = reminderToDelete.title,
+            onDismiss = { pendingDeleteReminder = null },
+            onConfirm = {
+                pendingDeleteReminder = null
+                reminderViewModel.deleteReminder(
+                    id = reminderToDelete.id,
+                    onSuccess = {
+                        val message = context.getString(
+                            R.string.reminder_deleted_feedback,
+                            reminderToDelete.title,
+                        )
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                message = message,
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    },
+                    onError = {
+                        val message = context.getString(R.string.error_delete_reminder_failed)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                message = message,
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    },
+                )
             },
         )
     }

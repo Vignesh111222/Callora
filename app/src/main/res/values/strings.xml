@@ -61,9 +61,36 @@
     <string name="ringtone_morning_bell">Morning Bell</string>
     <string name="ringtone_morning_bell_desc">Crisp acoustic bell preset</string>
     <string name="action_save_reminder">Save Reminder</string>
+    <string name="action_save_changes">Save Changes</string>
+    <string name="action_saving">Saving…</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm">Confirm</string>
-    <string name="create_reminder_session_feedback">\"%1$s\" validated for this session. Permanent saving arrives on Day 04.</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Edit reminder screen -->
+    <string name="edit_reminder_title">Edit Reminder</string>
+    <string name="edit_reminder_subtitle">Update your reminder title, spoken note, or scheduled time.</string>
+
+    <!-- Reminder statuses -->
+    <string name="status_upcoming">Upcoming</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_snoozed">Snoozed</string>
+    <string name="status_dismissed">Dismissed</string>
+    <string name="status_missed">Missed</string>
+
+    <!-- Database feedback & delete dialog -->
+    <string name="reminder_saved_feedback">\"%1$s\" saved.</string>
+    <string name="reminder_updated_feedback">\"%1$s\" updated.</string>
+    <string name="reminder_deleted_feedback">\"%1$s\" deleted.</string>
+    <string name="error_save_reminder_failed">Could not save reminder. Please try again.</string>
+    <string name="error_load_reminder_failed">Could not load this reminder for editing.</string>
+    <string name="error_delete_reminder_failed">Could not delete reminder. Please try again.</string>
+    <string name="delete_dialog_title">Delete reminder?</string>
+    <string name="delete_dialog_message">Are you sure you want to delete \"%1$s\"? This cannot be undone.</string>
+    <string name="loading_reminders">Loading reminders…</string>
+    <string name="cd_edit_reminder">Edit reminder</string>
+    <string name="cd_delete_reminder">Delete reminder</string>
 
     <!-- Validation errors -->
     <string name="error_title_empty">Please enter a reminder title.</string>

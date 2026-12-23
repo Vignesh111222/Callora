@@ -22,10 +22,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,7 +54,12 @@ import com.callora.app.ui.theme.CalloraTheme
 fun HomeScreen(
     modifier: Modifier = Modifier,
     upcomingReminders: List<ReminderUiModel> = emptyList(),
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onDismissError: () -> Unit = {},
     onCreateReminderClick: () -> Unit = {},
+    onEditReminderClick: (Long) -> Unit = {},
+    onDeleteReminderClick: (ReminderUiModel) -> Unit = {},
 ) {
     val greetingRes = remember { greetingForTime() }
     val todayDate = remember { formatDisplayDate() }
@@ -90,6 +97,34 @@ fun HomeScreen(
 
             item(key = "next_reminder") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (errorMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = onDismissError) {
+                                    Text(
+                                        text = stringResource(R.string.action_cancel),
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Text(
                         text = stringResource(R.string.section_next_reminder),
                         style = MaterialTheme.typography.titleMedium,
@@ -102,7 +137,11 @@ fun HomeScreen(
                         label = "next_reminder_transition",
                     ) { reminder ->
                         if (reminder != null) {
-                            NextReminderCard(reminder = reminder)
+                            NextReminderCard(
+                                reminder = reminder,
+                                onEditClick = onEditReminderClick,
+                                onDeleteClick = onDeleteReminderClick,
+                            )
                         } else {
                             NextReminderEmptyCard()
                         }
@@ -166,7 +205,25 @@ fun HomeScreen(
                 }
             }
 
-            if (upcomingReminders.isEmpty()) {
+            if (isLoading && upcomingReminders.isEmpty()) {
+                item(key = "loading_state") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.loading_reminders),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (upcomingReminders.isEmpty()) {
                 item(key = "empty_state") {
                     EmptyRemindersCard()
                 }
@@ -175,7 +232,11 @@ fun HomeScreen(
                     items = upcomingReminders,
                     key = { it.id },
                 ) { reminder ->
-                    UpcomingReminderRow(reminder = reminder)
+                    UpcomingReminderRow(
+                        reminder = reminder,
+                        onEditClick = onEditReminderClick,
+                        onDeleteClick = onDeleteReminderClick,
+                    )
                 }
             }
 
@@ -196,14 +257,14 @@ fun HomeScreen(
 
 private val previewSampleReminders = listOf(
     ReminderUiModel(
-        id = "1",
+        id = 1L,
         title = "Evening medication",
         spokenMessage = "Hi, it is time to take your evening vitamins with a glass of water.",
         scheduledTime = "8:30 PM",
         scheduledDateLabel = "Today",
     ),
     ReminderUiModel(
-        id = "2",
+        id = 2L,
         title = "Prepare tomorrow's bag",
         spokenMessage = "Remember to pack your charger and notebook before heading to bed.",
         scheduledTime = "10:00 PM",

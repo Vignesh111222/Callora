@@ -2,6 +2,7 @@ package com.callora.app.ui.create
 
 import androidx.annotation.StringRes
 import com.callora.app.R
+import com.callora.app.data.local.ReminderEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -39,11 +40,16 @@ enum class RingtoneOption(
         id = "morning_bell",
         labelRes = R.string.ringtone_morning_bell,
         descriptionRes = R.string.ringtone_morning_bell_desc,
-    ),
+    );
+
+    companion object {
+        fun fromId(id: String?): RingtoneOption =
+            entries.firstOrNull { it.id == id } ?: CALLORA_DEFAULT
+    }
 }
 
 /**
- * Validated reminder data ready to be handed off to the repository / Room database in Day 04.
+ * Validated reminder data ready to be saved to the Room database.
  */
 data class ReminderDraft(
     val title: String,
@@ -54,6 +60,25 @@ data class ReminderDraft(
 ) {
     val scheduledDateTime: LocalDateTime
         get() = LocalDateTime.of(scheduledDate, scheduledTime)
+
+    fun toEpochMillis(zoneId: ZoneId = ZoneId.systemDefault()): Long =
+        scheduledDateTime.atZone(zoneId).toInstant().toEpochMilli()
+}
+
+/**
+ * Populates [CreateReminderFormState] from an existing [ReminderEntity] when editing.
+ */
+fun ReminderEntity.toFormState(
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): CreateReminderFormState {
+    val zonedDateTime = Instant.ofEpochMilli(scheduledAt).atZone(zoneId)
+    return CreateReminderFormState(
+        title = title,
+        description = description,
+        selectedDate = zonedDateTime.toLocalDate(),
+        selectedTime = zonedDateTime.toLocalTime(),
+        selectedRingtone = RingtoneOption.fromId(ringtoneUri),
+    )
 }
 
 /**
