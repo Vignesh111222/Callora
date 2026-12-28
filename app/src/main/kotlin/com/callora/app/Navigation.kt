@@ -1,6 +1,10 @@
 package com.callora.app
 
+import android.Manifest
+import android.os.Build
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -14,6 +18,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +29,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.callora.app.alarm.AlarmPermissionHelper
+import com.callora.app.alarm.AlarmScheduleResult
+import com.callora.app.alarm.AndroidReminderAlarmScheduler
+import com.callora.app.alarm.NotificationHelper
+import com.callora.app.alarm.SharedPreferencesAlarmTriggerGuard
 import com.callora.app.data.local.CalloraDatabase
 import com.callora.app.data.repository.RoomReminderRepository
 import com.callora.app.ui.components.DeleteReminderConfirmationDialog
@@ -49,23 +62,74 @@ import kotlinx.coroutines.launch
  * and top-level screens.
  */
 @Composable
-fun MainNavigation() {
+fun MainNavigation(
+    initialReminderId: Long? = null,
+    onConsumeInitialReminderId: () -> Unit = {},
+) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val repository = remember(context) {
         val db = CalloraDatabase.getInstance(context)
         RoomReminderRepository(db.reminderDao())
     }
+    val alarmScheduler = remember(context) {
+        AndroidReminderAlarmScheduler(context)
+    }
+    val triggerGuard = remember(context) {
+        SharedPreferencesAlarmTriggerGuard(context)
+    }
     val reminderViewModel: ReminderViewModel = viewModel(
-        factory = ReminderViewModel.factory(repository),
+        factory = ReminderViewModel.factory(
+            repository = repository,
+            alarmScheduler = alarmScheduler,
+            triggerGuard = triggerGuard,
+        ),
     )
     val dashboardState by reminderViewModel.dashboardState.collectAsStateWithLifecycle()
+
+    var canScheduleExactAlarms by remember {
+        mutableStateOf(AlarmPermissionHelper.canScheduleExactAlarms(context))
+    }
+    var hasNotificationPermission by remember {
+        mutableStateOf(AlarmPermissionHelper.hasNotificationPermission(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canScheduleExactAlarms = AlarmPermissionHelper.canScheduleExactAlarms(context)
+                hasNotificationPermission = AlarmPermissionHelper.hasNotificationPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(context) {
+        NotificationHelper.ensureReminderChannel(context)
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotificationPermission = granted || AlarmPermissionHelper.hasNotificationPermission(context)
+    }
 
     val backStack = rememberNavBackStack(Home)
     val currentRoute: NavKey = backStack.lastOrNull() ?: Home
     val showBottomBar = currentRoute !is CreateReminder
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(initialReminderId) {
+        if (initialReminderId != null && initialReminderId > 0L) {
+            backStack.clear()
+            backStack.add(Home)
+            backStack.add(CreateReminder(reminderId = initialReminderId))
+            onConsumeInitialReminderId()
+        }
+    }
 
     var pendingDeleteReminder by remember { mutableStateOf<ReminderUiModel?>(null) }
 
@@ -113,6 +177,24 @@ fun MainNavigation() {
                         upcomingReminders = uiReminders,
                         isLoading = dashboardState.isLoading,
                         errorMessage = dashboardState.errorMessage,
+                        showExactAlarmBanner = !canScheduleExactAlarms,
+                        onRequestExactAlarmPermission = {
+                            context.startActivity(
+                                AlarmPermissionHelper.buildExactAlarmSettingsIntent(context),
+                            )
+                        },
+                        showNotificationPermissionBanner = !hasNotificationPermission,
+                        onRequestNotificationPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                )
+                            } else {
+                                context.startActivity(
+                                    AlarmPermissionHelper.buildNotificationSettingsIntent(context),
+                                )
+                            }
+                        },
                         onDismissError = reminderViewModel::clearError,
                         onCreateReminderClick = {
                             if (currentRoute !is CreateReminder) {
@@ -179,18 +261,44 @@ fun MainNavigation() {
                                     editingReminderId = editingId,
                                 )
                                 isSaving = false
-                                result.onSuccess {
+                                result.onSuccess { outcome ->
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        !AlarmPermissionHelper.hasNotificationPermission(context)
+                                    ) {
+                                        notificationPermissionLauncher.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        )
+                                    }
                                     if (backStack.size > 1) {
                                         backStack.removeLastOrNull()
                                     }
-                                    val feedbackMessage = context.getString(
-                                        if (isEditing) {
-                                            R.string.reminder_updated_feedback
-                                        } else {
-                                            R.string.reminder_saved_feedback
-                                        },
-                                        draft.title,
-                                    )
+                                    val feedbackMessage = when (val alarmResult = outcome.alarmResult) {
+                                        is AlarmScheduleResult.ExactScheduled -> context.getString(
+                                            if (isEditing) {
+                                                R.string.reminder_updated_feedback
+                                            } else {
+                                                R.string.reminder_saved_feedback
+                                            },
+                                            draft.title,
+                                        )
+                                        is AlarmScheduleResult.InexactFallbackScheduled -> context.getString(
+                                            if (isEditing) {
+                                                R.string.reminder_updated_inexact_feedback
+                                            } else {
+                                                R.string.reminder_saved_inexact_feedback
+                                            },
+                                            draft.title,
+                                        )
+                                        is AlarmScheduleResult.Failed -> context.getString(
+                                            if (isEditing) {
+                                                R.string.reminder_updated_alarm_failed_feedback
+                                            } else {
+                                                R.string.reminder_saved_alarm_failed_feedback
+                                            },
+                                            draft.title,
+                                            alarmResult.message ?: alarmResult.reason.name,
+                                        )
+                                    }
                                     snackbarHostState.currentSnackbarData?.dismiss()
                                     snackbarHostState.showSnackbar(
                                         message = feedbackMessage,

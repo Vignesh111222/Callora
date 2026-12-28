@@ -81,8 +81,22 @@
 
     <!-- Database feedback & delete dialog -->
     <string name="reminder_saved_feedback">\"%1$s\" saved.</string>
+    <string name="reminder_saved_inexact_feedback">\"%1$s\" saved. Exact alarm permission is off, so Android may deliver it slightly late.</string>
+    <string name="reminder_saved_alarm_failed_feedback">\"%1$s\" saved, but alarm scheduling failed: %2$s</string>
     <string name="reminder_updated_feedback">\"%1$s\" updated.</string>
+    <string name="reminder_updated_inexact_feedback">\"%1$s\" updated. Exact alarm permission is off, so Android may deliver it slightly late.</string>
+    <string name="reminder_updated_alarm_failed_feedback">\"%1$s\" updated, but alarm scheduling failed: %2$s</string>
     <string name="reminder_deleted_feedback">\"%1$s\" deleted.</string>
+
+    <!-- Alarm notifications & permissions -->
+    <string name="notification_channel_reminders_name">Reminder Alarms</string>
+    <string name="notification_channel_reminders_description">Notifications triggered when a scheduled Callora reminder alarm fires.</string>
+    <string name="permission_exact_alarm_title">Exact alarm permission needed</string>
+    <string name="permission_exact_alarm_body">Allow Callora to schedule exact alarms so reminders trigger on the exact minute. Without it, Android uses an approximate fallback.</string>
+    <string name="action_allow_exact_alarms">Allow</string>
+    <string name="permission_notification_title">Notification permission needed</string>
+    <string name="permission_notification_body">Notifications are turned off, so Callora cannot alert you when a reminder alarm fires.</string>
+    <string name="action_enable_notifications">Enable</string>
     <string name="error_save_reminder_failed">Could not save reminder. Please try again.</string>
     <string name="error_load_reminder_failed">Could not load this reminder for editing.</string>
     <string name="error_delete_reminder_failed">Could not delete reminder. Please try again.</string>

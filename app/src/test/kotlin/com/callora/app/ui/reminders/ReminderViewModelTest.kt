@@ -1,5 +1,9 @@
 package com.callora.app.ui.reminders
 
+import com.callora.app.alarm.AlarmScheduleFailureReason
+import com.callora.app.alarm.AlarmScheduleResult
+import com.callora.app.alarm.AlarmTriggerGuard
+import com.callora.app.alarm.ReminderAlarmScheduler
 import com.callora.app.data.local.ReminderEntity
 import com.callora.app.data.local.ReminderStatus
 import com.callora.app.data.repository.ReminderRepository
@@ -104,7 +108,9 @@ class ReminderViewModelTest {
             scheduledTime = LocalTime.of(10, 0),
             ringtone = RingtoneOption.CALLORA_DEFAULT,
         )
-        val insertedId = viewModel.saveReminder(initialDraft, nowMillis = 1_000L).getOrThrow()
+        val insertedId = viewModel.saveReminder(initialDraft, nowMillis = 1_000L)
+            .getOrThrow()
+            .reminderId
 
         val loaded = viewModel.getReminderById(insertedId).getOrThrow()
         val formState = loaded.toFormState()
@@ -150,7 +156,7 @@ class ReminderViewModelTest {
                 scheduledTime = LocalTime.of(20, 0),
                 ringtone = RingtoneOption.CLASSIC_RING,
             ),
-        ).getOrThrow()
+        ).getOrThrow().reminderId
         advanceUntilIdle()
         assertEquals(1, viewModel.dashboardState.value.reminders.size)
 
@@ -197,6 +203,150 @@ class ReminderViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.dashboardState.value.errorMessage)
         collectorJob.cancel()
+    }
+
+    @Test
+    fun saveEditDelete_schedulesCancelsAndReschedulesIndependently() = runTest {
+        val repository = TestReminderRepository()
+        val scheduler = RecordingAlarmScheduler()
+        val triggerGuard = InMemoryAlarmTriggerGuard()
+        val viewModel = ReminderViewModel(
+            repository = repository,
+            alarmScheduler = scheduler,
+            triggerGuard = triggerGuard,
+        )
+
+        val firstDraft = ReminderDraft(
+            title = "Morning Vitamins",
+            description = "Take vitamin D.",
+            scheduledDate = LocalDate.of(2026, 12, 29),
+            scheduledTime = LocalTime.of(8, 0),
+            ringtone = RingtoneOption.CALLORA_DEFAULT,
+        )
+        val secondDraft = ReminderDraft(
+            title = "Afternoon Stretch",
+            description = "Stretch for 5 minutes.",
+            scheduledDate = LocalDate.of(2026, 12, 29),
+            scheduledTime = LocalTime.of(15, 0),
+            ringtone = RingtoneOption.GENTLE_CHIME,
+        )
+
+        val firstOutcome = viewModel.saveReminder(firstDraft, nowMillis = 1_000L).getOrThrow()
+        val secondOutcome = viewModel.saveReminder(secondDraft, nowMillis = 2_000L).getOrThrow()
+
+        assertTrue(firstOutcome.alarmResult is AlarmScheduleResult.ExactScheduled)
+        assertTrue(secondOutcome.alarmResult is AlarmScheduleResult.ExactScheduled)
+        assertEquals(2, scheduler.activeAlarms.size)
+        assertEquals(firstDraft.toEpochMillis(), scheduler.activeAlarms[firstOutcome.reminderId])
+        assertEquals(secondDraft.toEpochMillis(), scheduler.activeAlarms[secondOutcome.reminderId])
+
+        // Edit first reminder -> cancels old alarm, clears trigger record, schedules new alarm
+        triggerGuard.markTriggered(firstOutcome.reminderId, firstDraft.toEpochMillis())
+        val updatedFirstDraft = firstDraft.copy(scheduledTime = LocalTime.of(9, 30))
+        val editOutcome = viewModel.saveReminder(
+            draft = updatedFirstDraft,
+            editingReminderId = firstOutcome.reminderId,
+            nowMillis = 3_000L,
+        ).getOrThrow()
+
+        assertEquals(firstOutcome.reminderId, editOutcome.reminderId)
+        assertTrue(scheduler.cancelledIds.contains(firstOutcome.reminderId))
+        assertFalse(triggerGuard.hasAlreadyTriggered(firstOutcome.reminderId, firstDraft.toEpochMillis()))
+        assertEquals(updatedFirstDraft.toEpochMillis(), scheduler.activeAlarms[firstOutcome.reminderId])
+        assertEquals(secondDraft.toEpochMillis(), scheduler.activeAlarms[secondOutcome.reminderId])
+
+        // Delete first reminder -> cancels only its alarm, leaves second untouched
+        viewModel.deleteReminder(firstOutcome.reminderId)
+        advanceUntilIdle()
+        assertFalse(scheduler.activeAlarms.containsKey(firstOutcome.reminderId))
+        assertEquals(secondDraft.toEpochMillis(), scheduler.activeAlarms[secondOutcome.reminderId])
+    }
+
+    @Test
+    fun saveReminder_whenDatabaseFails_doesNotScheduleAlarm() = runTest {
+        val repository = TestReminderRepository(shouldThrowOnWrite = true)
+        val scheduler = RecordingAlarmScheduler()
+        val viewModel = ReminderViewModel(repository, scheduler)
+
+        val result = viewModel.saveReminder(
+            ReminderDraft(
+                title = "Test",
+                description = "Desc",
+                scheduledDate = LocalDate.of(2026, 12, 29),
+                scheduledTime = LocalTime.of(12, 0),
+                ringtone = RingtoneOption.CALLORA_DEFAULT,
+            ),
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(scheduler.activeAlarms.isEmpty())
+    }
+
+    @Test
+    fun saveReminder_reportsInexactFallbackAndSchedulingFailure() = runTest {
+        val repository = TestReminderRepository()
+        val inexactScheduler = RecordingAlarmScheduler(exactAllowed = false)
+        val viewModelInexact = ReminderViewModel(repository, inexactScheduler)
+
+        val draft = ReminderDraft(
+            title = "Inexact Test",
+            description = "Desc",
+            scheduledDate = LocalDate.of(2026, 12, 29),
+            scheduledTime = LocalTime.of(14, 0),
+            ringtone = RingtoneOption.CALLORA_DEFAULT,
+        )
+        val inexactOutcome = viewModelInexact.saveReminder(draft).getOrThrow()
+        assertTrue(inexactOutcome.alarmResult is AlarmScheduleResult.InexactFallbackScheduled)
+
+        val failingScheduler = RecordingAlarmScheduler(
+            forcedFailure = AlarmScheduleResult.Failed(
+                reason = AlarmScheduleFailureReason.INVALID_TIME,
+                message = "Time in past",
+            ),
+        )
+        val viewModelFailing = ReminderViewModel(repository, failingScheduler)
+        val failedOutcome = viewModelFailing.saveReminder(draft).getOrThrow()
+        assertTrue(failedOutcome.alarmResult is AlarmScheduleResult.Failed)
+    }
+
+    private class RecordingAlarmScheduler(
+        private val exactAllowed: Boolean = true,
+        private val forcedFailure: AlarmScheduleResult.Failed? = null,
+    ) : ReminderAlarmScheduler {
+        val activeAlarms = mutableMapOf<Long, Long>()
+        val cancelledIds = mutableListOf<Long>()
+
+        override fun scheduleAlarm(reminderId: Long, triggerAtMillis: Long): AlarmScheduleResult {
+            forcedFailure?.let { return it }
+            activeAlarms[reminderId] = triggerAtMillis
+            return if (exactAllowed) {
+                AlarmScheduleResult.ExactScheduled(reminderId, triggerAtMillis)
+            } else {
+                AlarmScheduleResult.InexactFallbackScheduled(reminderId, triggerAtMillis)
+            }
+        }
+
+        override fun cancelAlarm(reminderId: Long): Boolean {
+            cancelledIds.add(reminderId)
+            return activeAlarms.remove(reminderId) != null
+        }
+
+        override fun canScheduleExactAlarms(): Boolean = exactAllowed
+    }
+
+    private class InMemoryAlarmTriggerGuard : AlarmTriggerGuard {
+        private val records = mutableMapOf<Long, Long>()
+
+        override fun hasAlreadyTriggered(reminderId: Long, scheduledAt: Long): Boolean =
+            records[reminderId] == scheduledAt
+
+        override fun markTriggered(reminderId: Long, scheduledAt: Long) {
+            records[reminderId] = scheduledAt
+        }
+
+        override fun clearTriggerRecord(reminderId: Long) {
+            records.remove(reminderId)
+        }
     }
 
     private class TestReminderRepository(

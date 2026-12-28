@@ -56,6 +56,10 @@ fun HomeScreen(
     upcomingReminders: List<ReminderUiModel> = emptyList(),
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    showExactAlarmBanner: Boolean = false,
+    onRequestExactAlarmPermission: () -> Unit = {},
+    showNotificationPermissionBanner: Boolean = false,
+    onRequestNotificationPermission: () -> Unit = {},
     onDismissError: () -> Unit = {},
     onCreateReminderClick: () -> Unit = {},
     onEditReminderClick: (Long) -> Unit = {},
@@ -97,6 +101,24 @@ fun HomeScreen(
 
             item(key = "next_reminder") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (showNotificationPermissionBanner) {
+                        PermissionWarningBanner(
+                            title = stringResource(R.string.permission_notification_title),
+                            body = stringResource(R.string.permission_notification_body),
+                            actionLabel = stringResource(R.string.action_enable_notifications),
+                            onActionClick = onRequestNotificationPermission,
+                        )
+                    }
+
+                    if (showExactAlarmBanner) {
+                        PermissionWarningBanner(
+                            title = stringResource(R.string.permission_exact_alarm_title),
+                            body = stringResource(R.string.permission_exact_alarm_body),
+                            actionLabel = stringResource(R.string.action_allow_exact_alarms),
+                            onActionClick = onRequestExactAlarmPermission,
+                        )
+                    }
+
                     if (errorMessage != null) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -249,6 +271,49 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp, bottom = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionWarningBanner(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onActionClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            TextButton(onClick = onActionClick) {
+                Text(
+                    text = actionLabel,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

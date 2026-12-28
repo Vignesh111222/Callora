@@ -3,6 +3,10 @@ package com.callora.app.ui.reminders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.callora.app.alarm.AlarmScheduleResult
+import com.callora.app.alarm.AlarmTriggerGuard
+import com.callora.app.alarm.NoOpReminderAlarmScheduler
+import com.callora.app.alarm.ReminderAlarmScheduler
 import com.callora.app.data.local.ReminderEntity
 import com.callora.app.data.local.ReminderStatus
 import com.callora.app.data.repository.ReminderRepository
@@ -26,10 +30,21 @@ data class ReminderDashboardUiState(
 )
 
 /**
- * Coordinates reminder persistence, loading, editing, and deletion between UI and [ReminderRepository].
+ * Result of saving or updating a reminder in Room and scheduling its alarm.
+ */
+data class SaveReminderOutcome(
+    val reminderId: Long,
+    val alarmResult: AlarmScheduleResult,
+)
+
+/**
+ * Coordinates reminder persistence, alarm scheduling, loading, editing, and deletion
+ * between UI, [ReminderRepository], and [ReminderAlarmScheduler].
  */
 class ReminderViewModel(
     private val repository: ReminderRepository,
+    private val alarmScheduler: ReminderAlarmScheduler = NoOpReminderAlarmScheduler,
+    private val triggerGuard: AlarmTriggerGuard? = null,
 ) : ViewModel() {
 
     private val operationError = MutableStateFlow<String?>(null)
@@ -56,14 +71,14 @@ class ReminderViewModel(
         )
 
     /**
-     * Inserts a new reminder or updates an existing one in Room.
+     * Inserts a new reminder or updates an existing one in Room, then schedules its alarm.
      * Returns [Result.success] only after the database operation completes.
      */
     suspend fun saveReminder(
         draft: ReminderDraft,
         editingReminderId: Long? = null,
         nowMillis: Long = System.currentTimeMillis(),
-    ): Result<Long> {
+    ): Result<SaveReminderOutcome> {
         return try {
             if (editingReminderId == null) {
                 val entity = ReminderEntity(
@@ -76,22 +91,31 @@ class ReminderViewModel(
                     updatedAt = nowMillis,
                 )
                 val insertedId = repository.insertReminder(entity)
+                val alarmResult = alarmScheduler.scheduleAlarm(insertedId, entity.scheduledAt)
                 operationError.value = null
-                Result.success(insertedId)
+                Result.success(SaveReminderOutcome(reminderId = insertedId, alarmResult = alarmResult))
             } else {
                 val existing = repository.getReminderById(editingReminderId)
                     ?: return Result.failure(IllegalStateException("Reminder not found."))
+                alarmScheduler.cancelAlarm(editingReminderId)
+                triggerGuard?.clearTriggerRecord(editingReminderId)
                 val updated = existing.copy(
                     title = draft.title,
                     description = draft.description,
                     scheduledAt = draft.toEpochMillis(),
                     ringtoneUri = draft.ringtone.id,
+                    status = ReminderStatus.UPCOMING,
+                    completedAt = null,
+                    snoozedUntil = null,
                     updatedAt = nowMillis,
                 )
                 val wasUpdated = repository.updateReminder(updated)
                 if (wasUpdated) {
+                    val alarmResult = alarmScheduler.scheduleAlarm(editingReminderId, updated.scheduledAt)
                     operationError.value = null
-                    Result.success(editingReminderId)
+                    Result.success(
+                        SaveReminderOutcome(reminderId = editingReminderId, alarmResult = alarmResult),
+                    )
                 } else {
                     Result.failure(IllegalStateException("Failed to update reminder."))
                 }
@@ -124,7 +148,7 @@ class ReminderViewModel(
     }
 
     /**
-     * Deletes a reminder by ID after user confirmation.
+     * Cancels any scheduled alarm and deletes a reminder by ID after user confirmation.
      */
     fun deleteReminder(
         id: Long,
@@ -133,6 +157,8 @@ class ReminderViewModel(
     ) {
         viewModelScope.launch {
             try {
+                alarmScheduler.cancelAlarm(id)
+                triggerGuard?.clearTriggerRecord(id)
                 val deleted = repository.deleteReminderById(id)
                 if (deleted) {
                     operationError.value = null
@@ -157,12 +183,20 @@ class ReminderViewModel(
     }
 
     companion object {
-        fun factory(repository: ReminderRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: ReminderRepository,
+            alarmScheduler: ReminderAlarmScheduler = NoOpReminderAlarmScheduler,
+            triggerGuard: AlarmTriggerGuard? = null,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     if (modelClass.isAssignableFrom(ReminderViewModel::class.java)) {
-                        return ReminderViewModel(repository) as T
+                        return ReminderViewModel(
+                            repository = repository,
+                            alarmScheduler = alarmScheduler,
+                            triggerGuard = triggerGuard,
+                        ) as T
                     }
                     throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
                 }
