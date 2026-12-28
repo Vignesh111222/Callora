@@ -87,6 +87,7 @@ class ReminderAlarmHandler(
         val effectiveTriggerAt = when (reminder.status) {
             ReminderStatus.UPCOMING -> reminder.scheduledAt
             ReminderStatus.SNOOZED -> reminder.snoozedUntil ?: reminder.scheduledAt
+            ReminderStatus.ANSWERED,
             ReminderStatus.COMPLETED,
             ReminderStatus.DISMISSED,
             ReminderStatus.MISSED,

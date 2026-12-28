@@ -74,6 +74,7 @@
 
     <!-- Reminder statuses -->
     <string name="status_upcoming">Upcoming</string>
+    <string name="status_answered">Answered</string>
     <string name="status_completed">Completed</string>
     <string name="status_snoozed">Snoozed</string>
     <string name="status_dismissed">Dismissed</string>
@@ -103,14 +104,25 @@
     <string name="permission_full_screen_body">Allow Callora to show the incoming-call screen over your lock screen. Without it, Android shows a notification instead.</string>
     <string name="action_allow_full_screen">Allow</string>
 
-    <!-- Incoming call screen (Day 07) -->
+    <!-- Incoming call screen (Day 07-08) -->
     <string name="incoming_call_label">Simulated Voice Reminder</string>
     <string name="incoming_call_ringing_status">Incoming reminder call…</string>
     <string name="incoming_call_scheduled_for">Scheduled for %1$s</string>
+    <string name="incoming_call_snooze_duration_label">Snooze duration</string>
+    <string name="snooze_minutes_format">%1$d min</string>
     <string name="action_answer">Answer</string>
     <string name="action_snooze">Snooze</string>
-    <string name="incoming_call_answered_note">Answered — spoken reminder &amp; completion arrive on Day 08.</string>
-    <string name="incoming_call_snoozed_note">Snoozed — snooze rescheduling arrives on Day 09.</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="incoming_call_answered_note">Answered — voice announcement arrives on Day 09.</string>
+    <string name="incoming_call_snoozed_note">Snoozed for %1$d minutes.</string>
+    <string name="incoming_call_snoozed_alarm_warning">Snoozed for %1$d min, but exact alarm fallback or error occurred.</string>
+    <string name="incoming_call_dismissed_note">Reminder dismissed.</string>
+    <string name="incoming_call_action_error">Could not update reminder. Please try again.</string>
+
+    <!-- History screen (Day 08) -->
+    <string name="history_subtitle">Your answered, snoozed, dismissed, and completed reminders</string>
+    <string name="history_empty_title">No reminder history yet</string>
+    <string name="history_empty_body">When you answer, snooze, or dismiss a reminder call, it will appear here.</string>
     <string name="error_save_reminder_failed">Could not save reminder. Please try again.</string>
     <string name="error_load_reminder_failed">Could not load this reminder for editing.</string>
     <string name="error_delete_reminder_failed">Could not delete reminder. Please try again.</string>

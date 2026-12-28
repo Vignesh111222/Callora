@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.callora.app.ui.theme.CalloraTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -15,9 +16,10 @@ class IncomingCallScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun incomingCallScreen_displaysReminderAndHandlesAnswerAndSnooze() {
+    fun incomingCallScreen_displaysReminderAndHandlesAnswerSnoozeAndDismiss() {
         var answered = false
-        var snoozed = false
+        var snoozedMinutes: Int? = null
+        var dismissed = false
 
         composeRule.setContent {
             CalloraTheme(darkTheme = true) {
@@ -29,7 +31,8 @@ class IncomingCallScreenTest {
                         scheduledTimeLabel = "8:30 PM · Today",
                     ),
                     onAnswerClick = { answered = true },
-                    onSnoozeClick = { snoozed = true },
+                    onSnoozeClick = { minutes -> snoozedMinutes = minutes },
+                    onDismissClick = { dismissed = true },
                 )
             }
         }
@@ -37,10 +40,13 @@ class IncomingCallScreenTest {
         composeRule.onNodeWithText("CALLORA").assertIsDisplayed()
         composeRule.onNodeWithText("Drink Water").assertIsDisplayed()
         composeRule.onNodeWithText("Take a short break and drink a glass of water.").assertIsDisplayed()
-        composeRule.onNodeWithText("Answer").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("5 min").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Snooze").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Answer").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Dismiss").assertIsDisplayed().performClick()
 
+        assertEquals(5, snoozedMinutes)
         assertTrue(answered)
-        assertTrue(snoozed)
+        assertTrue(dismissed)
     }
 }

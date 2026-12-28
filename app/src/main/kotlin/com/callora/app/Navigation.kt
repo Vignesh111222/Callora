@@ -44,6 +44,7 @@ import com.callora.app.alarm.AndroidReminderAlarmScheduler
 import com.callora.app.alarm.NotificationHelper
 import com.callora.app.alarm.SharedPreferencesAlarmTriggerGuard
 import com.callora.app.data.local.CalloraDatabase
+import com.callora.app.data.local.ReminderStatus
 import com.callora.app.data.repository.RoomReminderRepository
 import com.callora.app.ui.components.DeleteReminderConfirmationDialog
 import com.callora.app.ui.create.CreateReminderFormState
@@ -52,6 +53,7 @@ import com.callora.app.ui.create.toFormState
 import com.callora.app.ui.history.HistoryScreen
 import com.callora.app.ui.home.HomeScreen
 import com.callora.app.ui.home.ReminderUiModel
+import com.callora.app.ui.home.effectiveScheduledAt
 import com.callora.app.ui.home.toUiModel
 import com.callora.app.ui.reminders.ReminderViewModel
 import com.callora.app.ui.settings.SettingsScreen
@@ -138,7 +140,17 @@ fun MainNavigation(
     var pendingDeleteReminder by remember { mutableStateOf<ReminderUiModel?>(null) }
 
     val uiReminders = remember(dashboardState.reminders, is24Hour) {
-        dashboardState.reminders.map { it.toUiModel(is24Hour = is24Hour) }
+        dashboardState.reminders
+            .filter { it.status == ReminderStatus.UPCOMING || it.status == ReminderStatus.SNOOZED }
+            .sortedBy { it.effectiveScheduledAt() }
+            .map { it.toUiModel(is24Hour = is24Hour) }
+    }
+
+    val historyReminders = remember(dashboardState.reminders, is24Hour) {
+        dashboardState.reminders
+            .filter { it.status != ReminderStatus.UPCOMING }
+            .sortedByDescending { it.updatedAt }
+            .map { it.toUiModel(is24Hour = is24Hour) }
     }
 
     Scaffold(
@@ -323,7 +335,7 @@ fun MainNavigation(
                     )
                 }
                 entry<History> {
-                    HistoryScreen()
+                    HistoryScreen(historyReminders = historyReminders)
                 }
                 entry<Settings> {
                     SettingsScreen()

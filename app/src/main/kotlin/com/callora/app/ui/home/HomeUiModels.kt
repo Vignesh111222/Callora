@@ -26,6 +26,12 @@ data class ReminderUiModel(
 )
 
 /**
+ * Returns the effective trigger timestamp: `snoozedUntil` for snoozed reminders, or `scheduledAt`.
+ */
+fun ReminderEntity.effectiveScheduledAt(): Long =
+    if (status == ReminderStatus.SNOOZED) snoozedUntil ?: scheduledAt else scheduledAt
+
+/**
  * Converts a persisted [ReminderEntity] into a [ReminderUiModel] formatted for the dashboard.
  */
 fun ReminderEntity.toUiModel(
@@ -33,7 +39,7 @@ fun ReminderEntity.toUiModel(
     zoneId: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zoneId),
 ): ReminderUiModel {
-    val zonedDateTime = Instant.ofEpochMilli(scheduledAt).atZone(zoneId)
+    val zonedDateTime = Instant.ofEpochMilli(effectiveScheduledAt()).atZone(zoneId)
     return ReminderUiModel(
         id = id,
         title = title,

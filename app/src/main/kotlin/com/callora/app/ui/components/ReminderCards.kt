@@ -341,6 +341,7 @@ fun ReminderStatusChip(
 ) {
     val containerColor = when (status) {
         ReminderStatus.UPCOMING -> MaterialTheme.colorScheme.secondaryContainer
+        ReminderStatus.ANSWERED -> MaterialTheme.colorScheme.primaryContainer
         ReminderStatus.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer
         ReminderStatus.SNOOZED -> MaterialTheme.colorScheme.surfaceContainerHighest
         ReminderStatus.DISMISSED -> MaterialTheme.colorScheme.surfaceVariant
@@ -348,6 +349,7 @@ fun ReminderStatusChip(
     }
     val contentColor = when (status) {
         ReminderStatus.UPCOMING -> MaterialTheme.colorScheme.onSecondaryContainer
+        ReminderStatus.ANSWERED -> MaterialTheme.colorScheme.onPrimaryContainer
         ReminderStatus.COMPLETED -> MaterialTheme.colorScheme.onTertiaryContainer
         ReminderStatus.SNOOZED -> MaterialTheme.colorScheme.onSurface
         ReminderStatus.DISMISSED -> MaterialTheme.colorScheme.onSurfaceVariant

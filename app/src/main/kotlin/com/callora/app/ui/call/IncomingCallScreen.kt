@@ -29,6 +29,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.callora.app.R
+import com.callora.app.alarm.IncomingCallActionProcessor
 import com.callora.app.ui.theme.CalloraTheme
 
 /**
@@ -60,6 +64,7 @@ private val CallDarkMid = Color(0xFF102036)
 private val CallDarkBottom = Color(0xFF09121F)
 private val CallAccentTeal = Color(0xFF38BDF8)
 private val CallAnswerGreen = Color(0xFF16A34A)
+private val CallDismissRed = Color(0xFFDC2626)
 private val CallSnoozeSurface = Color(0xFF1E293B)
 private val CallSnoozeAmber = Color(0xFFFBBF24)
 private val CallGlassSurface = Color(0x1FFFFFFF)
@@ -67,15 +72,22 @@ private val CallGlassBorder = Color(0x33FFFFFF)
 
 /**
  * Full-screen simulated incoming-call interface for Callora.
- * Displays Callora branding, animated ringing halo, reminder details, and large Answer/Snooze actions.
+ * Displays Callora branding, animated ringing halo, reminder details, snooze duration selector,
+ * and Dismiss / Snooze / Answer actions.
  */
 @Composable
 fun IncomingCallScreen(
     uiState: IncomingCallUiState,
     onAnswerClick: () -> Unit,
-    onSnoozeClick: () -> Unit,
+    onSnoozeClick: (durationMinutes: Int) -> Unit,
+    onDismissClick: () -> Unit,
+    isProcessingAction: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    var selectedSnoozeMinutes by remember(uiState.reminderId) {
+        mutableIntStateOf(IncomingCallActionProcessor.DEFAULT_SNOOZE_MINUTES)
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "incoming_call_pulse")
     val outerPulseScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
@@ -121,7 +133,7 @@ fun IncomingCallScreen(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -156,16 +168,16 @@ fun IncomingCallScreen(
             // Center pulsing avatar + reminder title, description, and scheduled time
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(136.dp),
+                    modifier = Modifier.size(128.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(92.dp)
                             .scale(outerPulseScale)
                             .alpha(outerPulseAlpha)
                             .background(CallAccentTeal, CircleShape),
@@ -174,7 +186,7 @@ fun IncomingCallScreen(
                         shape = CircleShape,
                         color = Color(0xFF16324F),
                         modifier = Modifier
-                            .size(92.dp)
+                            .size(88.dp)
                             .border(2.dp, CallAccentTeal.copy(alpha = 0.65f), CircleShape),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -182,7 +194,7 @@ fun IncomingCallScreen(
                                 painter = painterResource(R.drawable.ic_callora_badge),
                                 contentDescription = stringResource(R.string.home_icon_content_description),
                                 tint = CallAccentTeal,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(42.dp),
                             )
                         }
                     }
@@ -215,9 +227,9 @@ fun IncomingCallScreen(
                         .border(1.dp, CallGlassBorder, RoundedCornerShape(20.dp)),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = uiState.description,
@@ -239,30 +251,87 @@ fun IncomingCallScreen(
                 }
             }
 
-            // Bottom Snooze & Answer action buttons
+            // Snooze duration selector + Dismiss / Snooze / Answer action buttons
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.incoming_call_snooze_duration_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IncomingCallActionProcessor.SUPPORTED_SNOOZE_MINUTES.forEach { minutes ->
+                            val isSelected = selectedSnoozeMinutes == minutes
+                            Surface(
+                                onClick = {
+                                    if (!isProcessingAction) {
+                                        selectedSnoozeMinutes = minutes
+                                    }
+                                },
+                                enabled = !isProcessingAction,
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) {
+                                    CallSnoozeAmber.copy(alpha = 0.22f)
+                                } else {
+                                    CallGlassSurface
+                                },
+                                modifier = Modifier.border(
+                                    width = 1.dp,
+                                    color = if (isSelected) CallSnoozeAmber else CallGlassBorder,
+                                    shape = RoundedCornerShape(50),
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.snooze_minutes_format, minutes),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    ),
+                                    color = if (isSelected) CallSnoozeAmber else Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CallActionButton(
+                        label = stringResource(R.string.action_dismiss),
+                        iconRes = R.drawable.ic_close,
+                        containerColor = CallDismissRed,
+                        iconTint = Color.White,
+                        enabled = !isProcessingAction,
+                        onClick = onDismissClick,
+                    )
+                    CallActionButton(
                         label = stringResource(R.string.action_snooze),
                         iconRes = R.drawable.ic_schedule,
                         containerColor = CallSnoozeSurface,
                         iconTint = CallSnoozeAmber,
-                        onClick = onSnoozeClick,
+                        enabled = !isProcessingAction,
+                        onClick = { onSnoozeClick(selectedSnoozeMinutes) },
                     )
                     CallActionButton(
                         label = stringResource(R.string.action_answer),
                         iconRes = R.drawable.ic_call,
                         containerColor = CallAnswerGreen,
                         iconTint = Color.White,
-                        modifier = Modifier.scale(answerPulseScale),
+                        enabled = !isProcessingAction,
+                        modifier = Modifier.scale(if (isProcessingAction) 1f else answerPulseScale),
                         onClick = onAnswerClick,
                     )
                 }
@@ -286,24 +355,26 @@ private fun CallActionButton(
     iconTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Surface(
             onClick = onClick,
+            enabled = enabled,
             shape = CircleShape,
             color = containerColor,
             shadowElevation = 6.dp,
-            modifier = modifier.size(76.dp),
+            modifier = modifier.size(72.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painterResource(iconRes),
                     contentDescription = label,
                     tint = iconTint,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }
@@ -329,6 +400,7 @@ private fun IncomingCallScreenPreview() {
             ),
             onAnswerClick = {},
             onSnoozeClick = {},
+            onDismissClick = {},
         )
     }
 }
