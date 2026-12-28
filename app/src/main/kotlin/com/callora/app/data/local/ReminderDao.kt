@@ -20,6 +20,9 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders ORDER BY scheduledAt ASC")
     fun observeAllReminders(): Flow<List<ReminderEntity>>
 
+    @Query("SELECT * FROM reminders ORDER BY scheduledAt ASC")
+    suspend fun getAllReminders(): List<ReminderEntity>
+
     @Query("SELECT * FROM reminders WHERE status = :status ORDER BY scheduledAt ASC")
     fun observeRemindersByStatus(
         status: ReminderStatus = ReminderStatus.UPCOMING,

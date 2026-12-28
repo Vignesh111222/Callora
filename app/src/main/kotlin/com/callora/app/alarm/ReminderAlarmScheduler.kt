@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 
 /**
  * Abstraction for scheduling and cancelling reminder alarms so ViewModels and tests
@@ -76,6 +77,7 @@ class AndroidReminderAlarmScheduler(
                     triggerAtMillis,
                     pendingIntent,
                 )
+                Log.i(TAG, "Scheduled exact alarm for reminderId=$reminderId at $triggerAtMillis")
                 AlarmScheduleResult.ExactScheduled(
                     reminderId = reminderId,
                     triggerAtMillis = triggerAtMillis,
@@ -86,12 +88,14 @@ class AndroidReminderAlarmScheduler(
                     triggerAtMillis,
                     pendingIntent,
                 )
+                Log.w(TAG, "Exact alarm permission unavailable; scheduled inexact fallback for reminderId=$reminderId")
                 AlarmScheduleResult.InexactFallbackScheduled(
                     reminderId = reminderId,
                     triggerAtMillis = triggerAtMillis,
                 )
             }
         } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException scheduling exact alarm for reminderId=$reminderId; trying fallback", e)
             // Exact alarm permission may have been revoked concurrently; fall back to inexact.
             try {
                 alarmManager.setAndAllowWhileIdle(
@@ -104,12 +108,14 @@ class AndroidReminderAlarmScheduler(
                     triggerAtMillis = triggerAtMillis,
                 )
             } catch (fallbackError: Exception) {
+                Log.e(TAG, "Fallback inexact alarm failed for reminderId=$reminderId", fallbackError)
                 AlarmScheduleResult.Failed(
                     reason = AlarmScheduleFailureReason.SECURITY_ERROR,
                     message = fallbackError.localizedMessage ?: e.localizedMessage,
                 )
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Unexpected error scheduling alarm for reminderId=$reminderId", e)
             AlarmScheduleResult.Failed(
                 reason = AlarmScheduleFailureReason.UNEXPECTED_ERROR,
                 message = e.localizedMessage,
@@ -128,6 +134,7 @@ class AndroidReminderAlarmScheduler(
 
         alarmManager.cancel(existingPendingIntent)
         existingPendingIntent.cancel()
+        Log.i(TAG, "Cancelled alarm for reminderId=$reminderId")
         return true
     }
 
@@ -145,6 +152,7 @@ class AndroidReminderAlarmScheduler(
     }
 
     companion object {
+        private const val TAG = "CalloraAlarmScheduler"
         const val ACTION_TRIGGER_REMINDER = "com.callora.app.action.TRIGGER_REMINDER"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
         const val INVALID_REMINDER_ID = -1L

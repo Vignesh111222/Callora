@@ -111,6 +111,33 @@ class ReminderAlarmHandlerTest {
         assertEquals(AlarmTriggerOutcome.NOTIFICATION_PERMISSION_DENIED, outcome)
     }
 
+    @Test
+    fun handleAlarm_snoozedReminder_triggersOnceAtSnoozedUntilAndBlocksDuplicate() = runTest {
+        val snoozed = sampleReminder(id = 6L, scheduledAt = 50_000L, status = ReminderStatus.SNOOZED)
+            .copy(snoozedUntil = 120_000L)
+        var notificationCount = 0
+        val handler = createHandler(
+            reminders = listOf(snoozed),
+            nowMillis = 120_000L,
+            showNotification = {
+                notificationCount++
+                true
+            },
+        )
+
+        assertEquals(AlarmTriggerOutcome.TRIGGERED, handler.handleAlarm(6L))
+        assertEquals(AlarmTriggerOutcome.DUPLICATE_TRIGGER_IGNORED, handler.handleAlarm(6L))
+        assertEquals(1, notificationCount)
+    }
+
+    @Test
+    fun handleAlarm_dismissedReminder_returnsNotEligible() = runTest {
+        val dismissed = sampleReminder(id = 7L, scheduledAt = 100_000L, status = ReminderStatus.DISMISSED)
+        val handler = createHandler(reminders = listOf(dismissed), nowMillis = 100_000L)
+
+        assertEquals(AlarmTriggerOutcome.REMINDER_NOT_ELIGIBLE, handler.handleAlarm(7L))
+    }
+
     private fun createHandler(
         reminders: List<ReminderEntity>,
         triggerGuard: AlarmTriggerGuard = FakeAlarmTriggerGuard(),
@@ -159,6 +186,7 @@ class ReminderAlarmHandlerTest {
     ) : ReminderRepository {
         override fun observeAllReminders(): Flow<List<ReminderEntity>> = flowOf(items)
         override fun observeUpcomingReminders(): Flow<List<ReminderEntity>> = flowOf(items)
+        override suspend fun getAllReminders(): List<ReminderEntity> = items
         override suspend fun getReminderById(id: Long): ReminderEntity? =
             items.firstOrNull { it.id == id }
 

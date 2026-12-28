@@ -369,6 +369,9 @@ class ReminderViewModelTest {
                 list.filter { it.status == ReminderStatus.UPCOMING }
             }
 
+        override suspend fun getAllReminders(): List<ReminderEntity> =
+            items.value.sortedBy { it.scheduledAt }
+
         override suspend fun getReminderById(id: Long): ReminderEntity? =
             items.value.firstOrNull { it.id == id }
 

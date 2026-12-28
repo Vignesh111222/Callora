@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 interface ReminderRepository {
     fun observeAllReminders(): Flow<List<ReminderEntity>>
     fun observeUpcomingReminders(): Flow<List<ReminderEntity>>
+    suspend fun getAllReminders(): List<ReminderEntity>
     suspend fun getReminderById(id: Long): ReminderEntity?
     suspend fun insertReminder(reminder: ReminderEntity): Long
     suspend fun updateReminder(reminder: ReminderEntity): Boolean
@@ -31,6 +32,9 @@ class RoomReminderRepository(
 
     override fun observeUpcomingReminders(): Flow<List<ReminderEntity>> =
         reminderDao.observeRemindersByStatus(ReminderStatus.UPCOMING)
+
+    override suspend fun getAllReminders(): List<ReminderEntity> =
+        reminderDao.getAllReminders()
 
     override suspend fun getReminderById(id: Long): ReminderEntity? =
         reminderDao.getReminderById(id)

@@ -70,33 +70,50 @@ class ReminderAlarmHandler(
     private val triggerGuard: AlarmTriggerGuard,
     private val showNotification: (ReminderEntity) -> Boolean,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val log: (String) -> Unit = {},
 ) {
     suspend fun handleAlarm(reminderId: Long): AlarmTriggerOutcome {
         if (reminderId <= 0L) {
+            log("Ignoring alarm broadcast with invalid reminderId=$reminderId")
             return AlarmTriggerOutcome.INVALID_REMINDER_ID
         }
 
         val reminder = repository.getReminderById(reminderId)
-            ?: return AlarmTriggerOutcome.REMINDER_NOT_FOUND
+        if (reminder == null) {
+            log("Ignoring alarm for missing/deleted reminderId=$reminderId")
+            return AlarmTriggerOutcome.REMINDER_NOT_FOUND
+        }
 
-        if (reminder.status != ReminderStatus.UPCOMING) {
-            return AlarmTriggerOutcome.REMINDER_NOT_ELIGIBLE
+        val effectiveTriggerAt = when (reminder.status) {
+            ReminderStatus.UPCOMING -> reminder.scheduledAt
+            ReminderStatus.SNOOZED -> reminder.snoozedUntil ?: reminder.scheduledAt
+            ReminderStatus.COMPLETED,
+            ReminderStatus.DISMISSED,
+            ReminderStatus.MISSED,
+            -> {
+                log("Ignoring alarm for reminderId=$reminderId with status=${reminder.status}")
+                return AlarmTriggerOutcome.REMINDER_NOT_ELIGIBLE
+            }
         }
 
         val now = clock()
-        if (now + EARLY_TRIGGER_TOLERANCE_MILLIS < reminder.scheduledAt) {
+        if (now + EARLY_TRIGGER_TOLERANCE_MILLIS < effectiveTriggerAt) {
+            log("Ignoring early alarm for reminderId=$reminderId (now=$now, triggerAt=$effectiveTriggerAt)")
             return AlarmTriggerOutcome.SCHEDULED_TIME_NOT_REACHED
         }
 
-        if (triggerGuard.hasAlreadyTriggered(reminder.id, reminder.scheduledAt)) {
+        if (triggerGuard.hasAlreadyTriggered(reminder.id, effectiveTriggerAt)) {
+            log("Ignoring duplicate alarm trigger for reminderId=$reminderId at $effectiveTriggerAt")
             return AlarmTriggerOutcome.DUPLICATE_TRIGGER_IGNORED
         }
 
-        triggerGuard.markTriggered(reminder.id, reminder.scheduledAt)
+        triggerGuard.markTriggered(reminder.id, effectiveTriggerAt)
         val shown = showNotification(reminder)
         return if (shown) {
+            log("Triggered notification for reminderId=$reminderId")
             AlarmTriggerOutcome.TRIGGERED
         } else {
+            log("Notification permission denied when triggering reminderId=$reminderId")
             AlarmTriggerOutcome.NOTIFICATION_PERMISSION_DENIED
         }
     }

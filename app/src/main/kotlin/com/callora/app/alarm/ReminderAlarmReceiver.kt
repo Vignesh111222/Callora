@@ -3,6 +3,7 @@ package com.callora.app.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.callora.app.data.local.CalloraDatabase
 import com.callora.app.data.repository.RoomReminderRepository
 import kotlinx.coroutines.CoroutineScope
@@ -43,11 +44,18 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     showNotification = { reminder ->
                         NotificationHelper.showReminderNotification(appContext, reminder)
                     },
+                    log = { message -> Log.i(TAG, message) },
                 )
                 handler.handleAlarm(reminderId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error handling alarm for reminderId=$reminderId", e)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "CalloraAlarmReceiver"
     }
 }
