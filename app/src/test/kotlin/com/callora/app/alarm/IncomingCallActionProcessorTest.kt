@@ -162,6 +162,35 @@ class IncomingCallActionProcessorTest {
         assertEquals(IncomingCallActionResult.ReminderNotFound, processor.dismissReminder(99L))
     }
 
+    @Test
+    fun completeReminder_transitionsAnsweredToCompletedAndRejectsDismissed() = runTest {
+        val answered = sampleReminder(id = 10L, scheduledAt = 100_000L)
+            .copy(status = ReminderStatus.ANSWERED)
+        val dismissed = sampleReminder(id = 11L, scheduledAt = 100_000L)
+            .copy(status = ReminderStatus.DISMISSED)
+        val repo = FakeProcessorRepository(listOf(answered, dismissed))
+        val processor = IncomingCallActionProcessor(
+            repository = repo,
+            alarmScheduler = FakeProcessorScheduler(),
+            triggerGuard = FakeProcessorTriggerGuard(),
+            stopRingtone = {},
+            cancelNotification = {},
+            clock = { 150_000L },
+        )
+
+        val completedResult = processor.completeReminder(10L)
+        assertTrue(completedResult is IncomingCallActionResult.Completed)
+        assertEquals(ReminderStatus.COMPLETED, repo.getReminderById(10L)?.status)
+        assertEquals(150_000L, repo.getReminderById(10L)?.completedAt)
+
+        val rejectedResult = processor.completeReminder(11L)
+        assertEquals(
+            IncomingCallActionResult.AlreadyHandled(ReminderStatus.DISMISSED),
+            rejectedResult,
+        )
+        assertNull(repo.getReminderById(11L)?.completedAt)
+    }
+
     private fun sampleReminder(id: Long, scheduledAt: Long): ReminderEntity = ReminderEntity(
         id = id,
         title = "Drink Water",

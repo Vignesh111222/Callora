@@ -57,6 +57,9 @@ import com.callora.app.ui.home.effectiveScheduledAt
 import com.callora.app.ui.home.toUiModel
 import com.callora.app.ui.reminders.ReminderViewModel
 import com.callora.app.ui.settings.SettingsScreen
+import com.callora.app.voice.CalloraTextToSpeechManager
+import com.callora.app.voice.ReminderMessageGenerator
+import com.callora.app.voice.SharedPreferencesVoiceSettingsRepository
 import kotlinx.coroutines.launch
 
 /**
@@ -81,6 +84,14 @@ fun MainNavigation(
     val triggerGuard = remember(context) {
         SharedPreferencesAlarmTriggerGuard(context)
     }
+    val voiceSettingsRepository = remember(context) {
+        SharedPreferencesVoiceSettingsRepository(context)
+    }
+    val voiceSettings by voiceSettingsRepository.settingsFlow.collectAsStateWithLifecycle()
+    val ttsStatus by CalloraTextToSpeechManager.statusFlow.collectAsStateWithLifecycle()
+    val ttsLanguages by CalloraTextToSpeechManager.availableLanguages.collectAsStateWithLifecycle()
+    val ttsVoices by CalloraTextToSpeechManager.availableVoices.collectAsStateWithLifecycle()
+    val ttsLastError by CalloraTextToSpeechManager.lastError.collectAsStateWithLifecycle()
     val reminderViewModel: ReminderViewModel = viewModel(
         factory = ReminderViewModel.factory(
             repository = repository,
@@ -284,6 +295,11 @@ fun MainNavigation(
                                 )
                                 isSaving = false
                                 result.onSuccess { outcome ->
+                                    if (isEditing) {
+                                        CalloraTextToSpeechManager.resetReminderSpeechRecord(
+                                            outcome.reminderId,
+                                        )
+                                    }
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                         !AlarmPermissionHelper.hasNotificationPermission(context)
                                     ) {
@@ -338,7 +354,48 @@ fun MainNavigation(
                     HistoryScreen(historyReminders = historyReminders)
                 }
                 entry<Settings> {
-                    SettingsScreen()
+                    LaunchedEffect(context) {
+                        CalloraTextToSpeechManager.initialize(context)
+                    }
+                    SettingsScreen(
+                        settings = voiceSettings,
+                        availableLanguages = ttsLanguages,
+                        availableVoices = ttsVoices,
+                        ttsStatus = ttsStatus,
+                        ttsErrorMessage = ttsLastError,
+                        onSettingsChanged = { updated ->
+                            voiceSettingsRepository.saveSettings(updated)
+                        },
+                        onTestVoiceClick = {
+                            val sample = ReminderMessageGenerator.generate(
+                                title = context.getString(R.string.settings_sample_reminder_title),
+                                description = context.getString(R.string.settings_sample_reminder_desc),
+                                style = voiceSettings.style,
+                                variationSeed = 0L,
+                            )
+                            CalloraTextToSpeechManager.speakSample(
+                                context = context,
+                                message = sample,
+                                settings = voiceSettings,
+                                onError = { msg ->
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = msg,
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    }
+                                },
+                            )
+                        },
+                        onStopTestClick = {
+                            CalloraTextToSpeechManager.stop()
+                        },
+                        onResetDefaultsClick = {
+                            CalloraTextToSpeechManager.stop()
+                            voiceSettingsRepository.resetToDefaults()
+                        },
+                    )
                 }
             },
         )

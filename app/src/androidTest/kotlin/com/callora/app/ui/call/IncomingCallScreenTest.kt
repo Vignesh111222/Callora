@@ -49,4 +49,33 @@ class IncomingCallScreenTest {
         assertTrue(answered)
         assertTrue(dismissed)
     }
+
+    @Test
+    fun incomingCallScreen_speakingStage_showsStopSpeakingAndMessage() {
+        var stopped = false
+
+        composeRule.setContent {
+            CalloraTheme(darkTheme = true) {
+                IncomingCallScreen(
+                    uiState = IncomingCallUiState(
+                        reminderId = 2L,
+                        title = "Finish Assignment",
+                        description = "Complete my assignment before 6 PM.",
+                        scheduledTimeLabel = "5:45 PM · Today",
+                    ),
+                    callStage = IncomingCallStage.Speaking(
+                        spokenMessage = "Hey! Just a reminder. You need to complete your assignment before 6 PM.",
+                    ),
+                    onAnswerClick = {},
+                    onSnoozeClick = {},
+                    onDismissClick = {},
+                    onStopSpeakingClick = { stopped = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Finish Assignment").assertIsDisplayed()
+        composeRule.onNodeWithText("Stop Speaking").assertIsDisplayed().performClick()
+        assertTrue(stopped)
+    }
 }

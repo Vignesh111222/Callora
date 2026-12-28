@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.withLock
 sealed interface IncomingCallActionResult {
     data class Answered(val reminderId: Long) : IncomingCallActionResult
 
+    data class Completed(val reminderId: Long) : IncomingCallActionResult
+
     data class Snoozed(
         val reminderId: Long,
         val snoozedUntilMillis: Long,
@@ -85,6 +87,43 @@ class IncomingCallActionProcessor(
             } else {
                 log("Failed to persist ANSWERED status for reminderId=$reminderId")
                 IncomingCallActionResult.Failed("Could not update reminder status.")
+            }
+        }
+
+    /**
+     * Marks an answered reminder as [ReminderStatus.COMPLETED] after TextToSpeech finishes
+     * speaking naturally. Does not mark completed if it was already dismissed or missing.
+     */
+    suspend fun completeReminder(reminderId: Long): IncomingCallActionResult =
+        executeExclusive(reminderId) {
+            val reminder = repository.getReminderById(reminderId)
+            if (reminder == null) {
+                log("Cannot complete missing reminderId=$reminderId")
+                return@executeExclusive IncomingCallActionResult.ReminderNotFound
+            }
+
+            if (reminder.status == ReminderStatus.COMPLETED) {
+                return@executeExclusive IncomingCallActionResult.AlreadyHandled(reminder.status)
+            }
+            if (reminder.status != ReminderStatus.ANSWERED) {
+                log("Skipping completeReminder for reminderId=$reminderId with status=${reminder.status}")
+                return@executeExclusive IncomingCallActionResult.AlreadyHandled(reminder.status)
+            }
+
+            val now = clock()
+            alarmScheduler.cancelAlarm(reminderId)
+            val updated = reminder.copy(
+                status = ReminderStatus.COMPLETED,
+                completedAt = now,
+                updatedAt = now,
+            )
+            val saved = repository.updateReminder(updated)
+            if (saved) {
+                log("Completed reminderId=$reminderId after voice announcement finished")
+                IncomingCallActionResult.Completed(reminderId)
+            } else {
+                log("Failed to persist COMPLETED status for reminderId=$reminderId")
+                IncomingCallActionResult.Failed("Could not mark reminder completed.")
             }
         }
 

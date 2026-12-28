@@ -34,6 +34,9 @@ import com.callora.app.data.local.ReminderStatus
 import com.callora.app.data.repository.RoomReminderRepository
 import com.callora.app.ui.home.toUiModel
 import com.callora.app.ui.theme.CalloraTheme
+import com.callora.app.voice.CalloraTextToSpeechManager
+import com.callora.app.voice.ReminderMessageGenerator
+import com.callora.app.voice.SharedPreferencesVoiceSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -42,10 +45,16 @@ import kotlinx.coroutines.withContext
 /**
  * Full-screen simulated incoming-call Activity launched by [NotificationHelper]'s
  * full-screen intent or notification tap when a reminder alarm triggers.
+ * Connects Answer to offline Android [android.speech.tts.TextToSpeech] announcements.
  */
 class IncomingCallActivity : ComponentActivity() {
 
     private var activeReminderId by mutableStateOf(AndroidReminderAlarmScheduler.INVALID_REMINDER_ID)
+    private var hasAnsweredCurrentReminder = false
+
+    private val voiceSettingsRepository by lazy {
+        SharedPreferencesVoiceSettingsRepository(applicationContext)
+    }
 
     private val actionProcessor by lazy {
         val appContext = applicationContext
@@ -74,8 +83,12 @@ class IncomingCallActivity : ComponentActivity() {
             return
         }
 
+        // Pre-warm the shared TextToSpeech engine so speech starts quickly when Answer is tapped.
+        CalloraTextToSpeechManager.initialize(applicationContext)
+
         setContent {
             var uiState by remember { mutableStateOf<IncomingCallUiState?>(null) }
+            var callStage by remember { mutableStateOf<IncomingCallStage>(IncomingCallStage.Ringing) }
             var isProcessingAction by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             val currentId = activeReminderId
@@ -108,6 +121,8 @@ class IncomingCallActivity : ComponentActivity() {
                     description = reminder.description,
                     scheduledTimeLabel = "${mapped.scheduledTime} · ${mapped.scheduledDateLabel}",
                 )
+                hasAnsweredCurrentReminder = false
+                callStage = IncomingCallStage.Ringing
                 CalloraRingtoneController.start(
                     context = applicationContext,
                     reminderId = reminder.id,
@@ -127,17 +142,88 @@ class IncomingCallActivity : ComponentActivity() {
                 } else {
                     IncomingCallScreen(
                         uiState = state,
+                        callStage = callStage,
                         isProcessingAction = isProcessingAction,
                         onAnswerClick = {
-                            if (isProcessingAction) return@IncomingCallScreen
+                            if (isProcessingAction || hasAnsweredCurrentReminder) return@IncomingCallScreen
                             isProcessingAction = true
+                            hasAnsweredCurrentReminder = true
                             scope.launch {
-                                val result = withContext(NonCancellable + Dispatchers.IO) {
+                                val answerResult = withContext(NonCancellable + Dispatchers.IO) {
                                     actionProcessor.answerReminder(state.reminderId)
                                 }
-                                showFeedbackForResult(result)
-                                finish()
+                                if (answerResult !is IncomingCallActionResult.Answered) {
+                                    showFeedbackForResult(answerResult)
+                                    finish()
+                                    return@launch
+                                }
+
+                                val settings = voiceSettingsRepository.getSettings()
+                                val spokenMessage = ReminderMessageGenerator.generate(
+                                    title = state.title,
+                                    description = state.description,
+                                    style = settings.style,
+                                    variationSeed = state.reminderId,
+                                )
+
+                                callStage = IncomingCallStage.Speaking(
+                                    spokenMessage = spokenMessage,
+                                    isPreparing = true,
+                                )
+
+                                CalloraTextToSpeechManager.speakReminder(
+                                    context = applicationContext,
+                                    reminderId = state.reminderId,
+                                    message = spokenMessage,
+                                    settings = settings,
+                                    onComplete = {
+                                        scope.launch {
+                                            withContext(NonCancellable + Dispatchers.IO) {
+                                                actionProcessor.completeReminder(state.reminderId)
+                                            }
+                                            callStage = IncomingCallStage.Finished(
+                                                spokenMessage = spokenMessage,
+                                                headline = getString(R.string.incoming_call_completed_title),
+                                                body = getString(R.string.incoming_call_completed_body),
+                                                isCompleted = true,
+                                            )
+                                        }
+                                    },
+                                    onStopped = {
+                                        // Manual stop or background interruption must NOT mark COMPLETED.
+                                        callStage = IncomingCallStage.Finished(
+                                            spokenMessage = spokenMessage,
+                                            headline = getString(R.string.incoming_call_stopped_title),
+                                            body = getString(R.string.incoming_call_stopped_body),
+                                            isCompleted = false,
+                                        )
+                                    },
+                                    onError = { errorMessage ->
+                                        callStage = IncomingCallStage.Finished(
+                                            spokenMessage = spokenMessage,
+                                            headline = getString(R.string.incoming_call_speech_error_title),
+                                            body = errorMessage,
+                                            isCompleted = false,
+                                            isError = true,
+                                        )
+                                    },
+                                )
+
+                                // Once TTS is queued/speaking, flip preparing indicator off safely.
+                                if (callStage is IncomingCallStage.Speaking) {
+                                    callStage = IncomingCallStage.Speaking(
+                                        spokenMessage = spokenMessage,
+                                        isPreparing = false,
+                                    )
+                                }
                             }
+                        },
+                        onStopSpeakingClick = {
+                            CalloraTextToSpeechManager.stop()
+                        },
+                        onCloseClick = {
+                            CalloraTextToSpeechManager.stop()
+                            finish()
                         },
                         onSnoozeClick = { durationMinutes ->
                             if (isProcessingAction) return@IncomingCallScreen
@@ -171,14 +257,24 @@ class IncomingCallActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val newId = extractReminderId(intent)
-        if (newId > 0L) {
+        if (newId > 0L && newId != activeReminderId) {
+            CalloraTextToSpeechManager.stop()
             activeReminderId = newId
         }
+    }
+
+    override fun onStop() {
+        // Stop speech safely if the user moves Callora to the background (not during rotation).
+        if (!isChangingConfigurations) {
+            CalloraTextToSpeechManager.stop()
+        }
+        super.onStop()
     }
 
     override fun onDestroy() {
         if (isFinishing) {
             CalloraRingtoneController.stop()
+            CalloraTextToSpeechManager.stop()
         }
         super.onDestroy()
     }
@@ -187,6 +283,8 @@ class IncomingCallActivity : ComponentActivity() {
         val message = when (result) {
             is IncomingCallActionResult.Answered ->
                 getString(R.string.incoming_call_answered_note)
+            is IncomingCallActionResult.Completed ->
+                getString(R.string.incoming_call_completed_title)
             is IncomingCallActionResult.Snoozed -> {
                 if (result.alarmResult is AlarmScheduleResult.ExactScheduled) {
                     getString(R.string.incoming_call_snoozed_note, result.durationMinutes)
