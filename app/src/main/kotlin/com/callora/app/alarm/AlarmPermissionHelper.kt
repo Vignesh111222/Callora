@@ -2,6 +2,7 @@ package com.callora.app.alarm
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -49,6 +50,32 @@ object AlarmPermissionHelper {
     fun buildExactAlarmSettingsIntent(context: Context): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        } else {
+            buildAppDetailsSettingsIntent(context)
+        }
+    }
+
+    /**
+     * Returns true if Callora is permitted to launch full-screen intents (Android 14+ / API 34+).
+     * Always true on Android 13 (API 33) and lower.
+     */
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return true
+        }
+        val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return false
+        return notificationManager.canUseFullScreenIntent()
+    }
+
+    /**
+     * Builds an [Intent] that opens the system "Full screen intents" permission screen for Callora
+     * on Android 14+, falling back to app details settings on older versions.
+     */
+    fun buildFullScreenIntentSettingsIntent(context: Context): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                 data = Uri.fromParts("package", context.packageName, null)
             }
         } else {

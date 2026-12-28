@@ -94,12 +94,16 @@ fun MainNavigation(
     var hasNotificationPermission by remember {
         mutableStateOf(AlarmPermissionHelper.hasNotificationPermission(context))
     }
+    var canUseFullScreenIntent by remember {
+        mutableStateOf(AlarmPermissionHelper.canUseFullScreenIntent(context))
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canScheduleExactAlarms = AlarmPermissionHelper.canScheduleExactAlarms(context)
                 hasNotificationPermission = AlarmPermissionHelper.hasNotificationPermission(context)
+                canUseFullScreenIntent = AlarmPermissionHelper.canUseFullScreenIntent(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -194,6 +198,12 @@ fun MainNavigation(
                                     AlarmPermissionHelper.buildNotificationSettingsIntent(context),
                                 )
                             }
+                        },
+                        showFullScreenIntentBanner = !canUseFullScreenIntent,
+                        onRequestFullScreenIntentPermission = {
+                            context.startActivity(
+                                AlarmPermissionHelper.buildFullScreenIntentSettingsIntent(context),
+                            )
                         },
                         onDismissError = reminderViewModel::clearError,
                         onCreateReminderClick = {

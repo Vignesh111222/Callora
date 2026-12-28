@@ -1,0 +1,168 @@
+package com.callora.app.ui.call
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.text.format.DateFormat
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.callora.app.R
+import com.callora.app.alarm.AndroidReminderAlarmScheduler
+import com.callora.app.alarm.CalloraRingtoneController
+import com.callora.app.alarm.NotificationHelper
+import com.callora.app.data.local.CalloraDatabase
+import com.callora.app.data.local.ReminderStatus
+import com.callora.app.ui.home.toUiModel
+import com.callora.app.ui.theme.CalloraTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Full-screen simulated incoming-call Activity launched by [NotificationHelper]'s
+ * full-screen intent or notification tap when a reminder alarm triggers.
+ */
+class IncomingCallActivity : ComponentActivity() {
+
+    private var activeReminderId by mutableStateOf(AndroidReminderAlarmScheduler.INVALID_REMINDER_ID)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        configureLockScreenBehavior()
+        enableEdgeToEdge()
+
+        activeReminderId = extractReminderId(intent)
+        if (activeReminderId <= 0L) {
+            CalloraRingtoneController.stop()
+            finish()
+            return
+        }
+
+        setContent {
+            var uiState by mutableStateOf<IncomingCallUiState?>(null)
+            val currentId = activeReminderId
+
+            LaunchedEffect(currentId) {
+                if (currentId <= 0L) {
+                    CalloraRingtoneController.stop()
+                    finish()
+                    return@LaunchedEffect
+                }
+                val reminder = withContext(Dispatchers.IO) {
+                    CalloraDatabase.getInstance(applicationContext)
+                        .reminderDao()
+                        .getReminderById(currentId)
+                }
+                if (reminder == null ||
+                    (reminder.status != ReminderStatus.UPCOMING && reminder.status != ReminderStatus.SNOOZED)
+                ) {
+                    NotificationHelper.cancelIncomingCallNotification(applicationContext, currentId)
+                    CalloraRingtoneController.stop()
+                    finish()
+                    return@LaunchedEffect
+                }
+
+                val is24Hour = DateFormat.is24HourFormat(applicationContext)
+                val mapped = reminder.toUiModel(is24Hour = is24Hour)
+                uiState = IncomingCallUiState(
+                    reminderId = reminder.id,
+                    title = reminder.title,
+                    description = reminder.description,
+                    scheduledTimeLabel = "${mapped.scheduledTime} · ${mapped.scheduledDateLabel}",
+                )
+                // Idempotent if ReminderAlarmHandler already started ringtone playback.
+                CalloraRingtoneController.start(
+                    context = applicationContext,
+                    reminderId = reminder.id,
+                    ringtoneUri = reminder.ringtoneUri,
+                )
+            }
+
+            CalloraTheme(darkTheme = true) {
+                val state = uiState
+                if (state == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    IncomingCallScreen(
+                        uiState = state,
+                        onAnswerClick = { handleAnswer(state.reminderId) },
+                        onSnoozeClick = { handleSnooze(state.reminderId) },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val newId = extractReminderId(intent)
+        if (newId > 0L) {
+            activeReminderId = newId
+        }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            CalloraRingtoneController.stop()
+        }
+        super.onDestroy()
+    }
+
+    private fun handleAnswer(reminderId: Long) {
+        CalloraRingtoneController.stop()
+        NotificationHelper.cancelIncomingCallNotification(applicationContext, reminderId)
+        Toast.makeText(
+            applicationContext,
+            getString(R.string.incoming_call_answered_note),
+            Toast.LENGTH_SHORT,
+        ).show()
+        finish()
+    }
+
+    private fun handleSnooze(reminderId: Long) {
+        CalloraRingtoneController.stop()
+        NotificationHelper.cancelIncomingCallNotification(applicationContext, reminderId)
+        Toast.makeText(
+            applicationContext,
+            getString(R.string.incoming_call_snoozed_note),
+            Toast.LENGTH_SHORT,
+        ).show()
+        finish()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun configureLockScreenBehavior() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
+    }
+
+    private fun extractReminderId(intent: Intent?): Long =
+        intent?.getLongExtra(
+            AndroidReminderAlarmScheduler.EXTRA_REMINDER_ID,
+            AndroidReminderAlarmScheduler.INVALID_REMINDER_ID,
+        ) ?: AndroidReminderAlarmScheduler.INVALID_REMINDER_ID
+}

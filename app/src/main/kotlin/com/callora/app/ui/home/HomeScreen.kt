@@ -60,6 +60,8 @@ fun HomeScreen(
     onRequestExactAlarmPermission: () -> Unit = {},
     showNotificationPermissionBanner: Boolean = false,
     onRequestNotificationPermission: () -> Unit = {},
+    showFullScreenIntentBanner: Boolean = false,
+    onRequestFullScreenIntentPermission: () -> Unit = {},
     onDismissError: () -> Unit = {},
     onCreateReminderClick: () -> Unit = {},
     onEditReminderClick: (Long) -> Unit = {},
@@ -116,6 +118,15 @@ fun HomeScreen(
                             body = stringResource(R.string.permission_exact_alarm_body),
                             actionLabel = stringResource(R.string.action_allow_exact_alarms),
                             onActionClick = onRequestExactAlarmPermission,
+                        )
+                    }
+
+                    if (showFullScreenIntentBanner) {
+                        PermissionWarningBanner(
+                            title = stringResource(R.string.permission_full_screen_title),
+                            body = stringResource(R.string.permission_full_screen_body),
+                            actionLabel = stringResource(R.string.action_allow_full_screen),
+                            onActionClick = onRequestFullScreenIntentPermission,
                         )
                     }
 

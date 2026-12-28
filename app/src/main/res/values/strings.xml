@@ -91,12 +91,26 @@
     <!-- Alarm notifications & permissions -->
     <string name="notification_channel_reminders_name">Reminder Alarms</string>
     <string name="notification_channel_reminders_description">Notifications triggered when a scheduled Callora reminder alarm fires.</string>
+    <string name="notification_channel_incoming_calls_name">Incoming Reminder Calls</string>
+    <string name="notification_channel_incoming_calls_description">Full-screen simulated incoming-call alerts when a scheduled reminder triggers.</string>
     <string name="permission_exact_alarm_title">Exact alarm permission needed</string>
     <string name="permission_exact_alarm_body">Allow Callora to schedule exact alarms so reminders trigger on the exact minute. Without it, Android uses an approximate fallback.</string>
     <string name="action_allow_exact_alarms">Allow</string>
     <string name="permission_notification_title">Notification permission needed</string>
     <string name="permission_notification_body">Notifications are turned off, so Callora cannot alert you when a reminder alarm fires.</string>
     <string name="action_enable_notifications">Enable</string>
+    <string name="permission_full_screen_title">Full-screen call display</string>
+    <string name="permission_full_screen_body">Allow Callora to show the incoming-call screen over your lock screen. Without it, Android shows a notification instead.</string>
+    <string name="action_allow_full_screen">Allow</string>
+
+    <!-- Incoming call screen (Day 07) -->
+    <string name="incoming_call_label">Simulated Voice Reminder</string>
+    <string name="incoming_call_ringing_status">Incoming reminder call…</string>
+    <string name="incoming_call_scheduled_for">Scheduled for %1$s</string>
+    <string name="action_answer">Answer</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="incoming_call_answered_note">Answered — spoken reminder &amp; completion arrive on Day 08.</string>
+    <string name="incoming_call_snoozed_note">Snoozed — snooze rescheduling arrives on Day 09.</string>
     <string name="error_save_reminder_failed">Could not save reminder. Please try again.</string>
     <string name="error_load_reminder_failed">Could not load this reminder for editing.</string>
     <string name="error_delete_reminder_failed">Could not delete reminder. Please try again.</string>
